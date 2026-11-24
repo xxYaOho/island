@@ -7,6 +7,11 @@
 > - <ingest|lint> | <主题或页面> | <一句话说明>
 > ~~~
 
+## 2026-11-23
+- ingest | Rex workflow：Agent 通信与运行位置 | 记录 Codex prompt 未消费时的 capture 复核与单独补发 Enter 规则
+- ingest | Rex workflow：Agent 通信与运行位置 | 按 Rex app 实际沟通经验收窄为短句、文件消息、STATUS 回报、回车提交与 fresh harness 技巧
+- ingest | Rex workflow：Agent 通信与运行位置 | 收录 session、window、block 的定位语义与点对点消息合同
+
 ## 2026-11-19
 - ingest | yes-subagents 工作流程与严格回合 | 将 skill-subagents 已编译页重编入 Island，并收录编排模型、Snapshot 计划、前沿研究笔记、以及 critic-strict 的 yes-designer 案例观察
 - ingest | go-spec 分层与计划创建 | 将 skiil-go-spec 已编译页重编入 Island，补全 layered-growth eval 的 frontmatter 与 raw 链接，并接线 truth card

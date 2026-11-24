@@ -142,4 +142,5 @@ Strict 返回 `PASS` 且带有 `MAJOR` 时，Orchestrator 必须建立 MAJOR 台
 
 - `workflow/coding.md`：消费已批准计划并组织编程施工。
 - `workflow/entropy-reducer.md`：审计长期迭代的存量仓库，形成治理决策与计划，再转入施工。
+- `workflow/rex.md`：规范 Rex 中 Agent 的 session、window、block 定位与点对点通信。
 - `workflow/snapshot.md`：在 Human 主动触发时固定仓库检查点，创建可复现的 Snapshot worktree 并记录现场报告。
