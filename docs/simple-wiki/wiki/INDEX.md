@@ -10,7 +10,8 @@
 - [编排者轮询导致上下文暴涨](orchestrator-polling-context-bloat.md) | 2k | 后台子代理等待期轮询会烧掉大量 token；应在回合结束时不终止任务，由完成通知触发下一环 | subagent, context-bloat
 - [多代理运行的费用核算与价值基准](multi-agent-run-cost-accounting.md) | 2k | 账单按 turns × 平均上下文核算，须含全部嵌套会话，并以 VD、TPVD、CPVD、CPTK 区分效率与价格构成 | subagent, cost, pricing
 - [Coding workflow 重构决策](coding-workflow-redesign-decisions.md) | 4k | coding 消费已批准计划并编排施工：Coder Plus 在 Milestone 内整合叶子并做原子提交，以 start/delivery HEAD 和 owned-clean 状态稳定 gate | subagent, coding, workflow
-- [Rex workflow：Agent 通信与运行位置](rex-workflow.md) | 1k | Rex app 中确认 Agent 位置，短句直发，长内容用绝对路径文件传递，并沿用 STATUS 协议完成回报 | subagent, rex, workflow, communication
+- [Rex workflow：消息协议与 inbox 接收](rex-workflow.md) | 2k | Rex 多 Agent 通信的脚本化消息协议：脚本产生地址、单命令贴入回车、inbox 监视回复文件，发送与 inbox 两侧都检查输入界面与输入框；旧的短句与手工回车规则标注为已取代 | subagent, rex, workflow, communication, inbox
+- [Rex 终端消息通道行为](rex-terminal-channel-behavior.md) | 2k | Rex 终端通道实测：标签重名、paste 折叠、并发粘连、输入界面识别与程序状态上报 | rex, terminal, paste, concurrency
 - [Coding 评估 R1 观察与 R2 边界](coding-eval-r1-r2-observation.md) | 1k | R1 证明主要流程合规但暴露质量探针与 oracle 缺口；R2 应先修评估包并暂缓 skill 变更 | subagent, coding, eval
 - [增量复审契约的 fresh-agent 盲区](delta-review-fresh-agent-blindspot.md) | 2k | 增量复审只在修复为局部编辑时安全；结构性返工须以骨架字段触发器回落全量重审 | review, contract
 - [Strict 飞轮四轮上限与生命周期重启决策](strict-flywheel-four-round-decision.md) | 1k | 一次生命周期为 1 次初审加最多 4 次修正；停滞早停，耗尽后须用户授权且工件有实质变化才用 fresh reviewer 重启 | review, strict, flywheel

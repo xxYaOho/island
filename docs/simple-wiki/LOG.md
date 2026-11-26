@@ -7,6 +7,11 @@
 > - <ingest|lint> | <主题或页面> | <一句话说明>
 > ~~~
 
+## 2026-11-26
+- ingest | Rex workflow：消息协议与 inbox 接收 | 把 Rex 消息协议决策编译为当前有效协议；2026-11-23 的短句直发与手工回车规则保留并标注已被取代
+- ingest | Rex 终端消息通道行为 | 新建 concept 页，归档真实 pane 上测得的通道特性
+- ingest | Rex workflow：消息协议与 inbox 接收 | 并入两份决策补记：发送前的输入框检查，以及 inbox 的输入界面检查
+
 ## 2026-11-23
 - ingest | Rex workflow：Agent 通信与运行位置 | 记录 Codex prompt 未消费时的 capture 复核与单独补发 Enter 规则
 - ingest | Rex workflow：Agent 通信与运行位置 | 按 Rex app 实际沟通经验收窄为短句、文件消息、STATUS 回报、回车提交与 fresh harness 技巧
