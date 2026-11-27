@@ -505,8 +505,10 @@ format_elapsed() {
   local s="$1"
   if [ "${s}" -ge 3600 ]; then
     FMT_OUT="$(( s / 3600 ))h $(( s % 3600 / 60 ))m"
+  elif [ "${s}" -ge 60 ]; then
+    FMT_OUT="$(( s / 60 ))m"
   else
-    FMT_OUT="$(( s / 60 ))m $(( s % 60 ))s"
+    FMT_OUT="<1m"
   fi
 }
 
@@ -708,7 +710,7 @@ finish_wait() {
 }
 
 draw_inbox() {
-  local now="$1" now_hms="$2" pending="$3" idle="$4" last_busy="$5"
+  local now="$1" pending="$2" idle="$3"
   local f l line_str log_lines frame="" idle_str elapsed_str
   local el=$'\033[K' nl=$'\n'
   frame="inbox  ${INBOX_DIR}${el}${nl}${el}${nl}"
@@ -717,16 +719,15 @@ draw_inbox() {
       frame="${frame}没有等待中的任务。已关闭空闲自动退出（REX_MSG_INBOX_IDLE=0）。${el}${nl}${el}${nl}"
     else
       format_duration "${idle}"; idle_str="${FMT_OUT}"
-      format_elapsed "$(( now - last_busy ))"; elapsed_str="${FMT_OUT}"
-      frame="${frame}没有等待中的任务。空闲 ${idle_str} 后自动关闭（已空闲 ${elapsed_str}）。${el}${nl}${el}${nl}"
+      frame="${frame}没有等待中的任务。空闲 ${idle_str} 后自动关闭。${el}${nl}${el}${nl}"
     fi
   else
-    frame="${frame}${now_hms}  等待 ${pending} 条${el}${nl}"
+    frame="${frame}等待 ${pending} 条${el}${nl}"
     for f in "${INBOX_DIR}"/inbox/waits/*.wait; do
       [ -e "${f}" ] || continue
       read_wait "${f}"
       format_elapsed "$(( now - W_CREATED ))"; elapsed_str="${FMT_OUT}"
-      printf -v line_str '  %-28s 已等 %-12s %s' "${W_THREAD}" "${elapsed_str}" "${W_RESULT##*/}"
+      printf -v line_str '  %-28s 已等 %-8s %s' "${W_THREAD}" "${elapsed_str}" "${W_RESULT##*/}"
       frame="${frame}${line_str}${el}${nl}"
     done
     frame="${frame}${el}${nl}"
@@ -742,6 +743,10 @@ ${log_lines}
 EOF
     fi
   fi
+  if [ "${frame}" = "${LAST_FRAME}" ]; then
+    return 0
+  fi
+  LAST_FRAME="${frame}"
   printf '\033[?2026h\033[H%s\033[J\033[?2026l' "${frame}"
 }
 
@@ -751,7 +756,7 @@ inbox_run_cleanup() {
 }
 
 cmd_inbox() {
-  local idle_spec="${2:-${INBOX_IDLE}}" idle now now_hms now_pair last_busy last_alive_check check_alive pending f old idle_label
+  local idle_spec="${2:-${INBOX_IDLE}}" idle now last_busy last_alive_check check_alive pending f old idle_label
   if ! idle="$(to_seconds "${idle_spec}")"; then
     die 65 "空闲退出时长写法不对: ${idle_spec}（示例 2h、30m、300 或 0）"
   fi
@@ -769,8 +774,9 @@ cmd_inbox() {
     mkdir "${INBOX_DIR}/inbox/.run"
   fi
   echo $$ > "${INBOX_DIR}/inbox/.run/pid"
-  trap 'lock_release; inbox_run_cleanup; printf "\033[?25h"' EXIT
-  printf '\033[?25l\033[H\033[2J'
+  trap 'lock_release; inbox_run_cleanup; printf "\033[?25h\033[?1049l"' EXIT
+  trap 'LAST_FRAME=""' WINCH
+  printf '\033[?1049h\033[?25l\033[H\033[2J'
   if [ "${idle}" -eq 0 ]; then
     idle_label="关闭"
   else
@@ -779,10 +785,9 @@ cmd_inbox() {
   inbox_log "inbox 启动（pane ${SELF_BLOCK}，空闲退出 ${idle_label}）"
   last_busy="$(date +%s)"
   last_alive_check=0
+  LAST_FRAME=""
   while :; do
-    now_pair="$(date '+%s %H:%M:%S')"
-    now="${now_pair%% *}"
-    now_hms="${now_pair#* }"
+    now="$(date +%s)"
     check_alive=0
     if [ $(( now - last_alive_check )) -ge "${ALIVE_CHECK_INTERVAL}" ]; then
       check_alive=1
@@ -796,12 +801,11 @@ cmd_inbox() {
         pending=$(( pending + 1 ))
       fi
     done
-    draw_inbox "${now}" "${now_hms}" "${pending}" "${idle}" "${last_busy}"
+    draw_inbox "${now}" "${pending}" "${idle}"
     if [ "${pending}" -eq 0 ]; then
       if [ "${idle}" -gt 0 ] && [ $(( now - last_busy )) -ge "${idle}" ]; then
         format_duration "${idle}"
         inbox_log "空闲 ${FMT_OUT}，inbox 退出"
-        printf '\033[2J\033[H'
         exit 0
       fi
     else
@@ -1035,7 +1039,7 @@ if ! INBOX_IDLE="$(to_seconds "${INBOX_IDLE_SPEC}")"; then
 fi
 INBOX_DIR=""; INBOX_SESSION=""; INBOX_BLOCK=""
 T_BLOCK=""; T_LABEL=""; T_WINDOW=""; T_SESSION=""; T_HARNESS=""
-BLOCK_REASON=""; PROMPT_REASON=""; FMT_OUT=""
+BLOCK_REASON=""; PROMPT_REASON=""; FMT_OUT=""; LAST_FRAME=""
 W_THREAD=""; W_RESULT=""; W_REQUEST=""; W_LEAD=""; W_SESSION=""
 W_CREATED="0"; W_DEADLINE="0"; W_READY_SINCE=""; W_BLOCKED_SINCE=""
 
