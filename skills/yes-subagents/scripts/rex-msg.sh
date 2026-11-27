@@ -22,9 +22,10 @@ if [ -z "${REX}" ] || [ ! -x "${REX}" ]; then
 fi
 DEFAULT_TIMEOUT="4h"
 DEFAULT_INBOX_IDLE="2h"
-GRACE=8           # RESULT 就绪后先给回送方留出自己发通知的时间，避免重复通知
-STUCK_AFTER=120   # lead 输入框被其它内容占用时最多等多久，超时后不强行提交
-LOCK_STALE=120    # 持锁方崩溃后，锁保留多久视为陈旧
+GRACE=8               # RESULT 就绪后先给回送方留出自己发通知的时间，避免重复通知
+STUCK_AFTER=120       # lead 输入框被其它内容占用时最多等多久，超时后不强行提交
+LOCK_STALE=120        # 持锁方崩溃后，锁保留多久视为陈旧
+ALIVE_CHECK_INTERVAL=30  # 等待期间检查 lead pane 存活的间隔秒数（通知前仍必查）
 LOCK_BASE="${TMPDIR:-/tmp}/rex-msg/locks"
 LOCK_HELD=""
 
@@ -458,34 +459,66 @@ to_seconds() {
 last_text_line() { awk 'NF { line = $0 } END { print line }' "$1"; }
 
 result_ready() {
-  local last
+  local last rest
   [ -f "$1" ] || return 1
   last="$(last_text_line "$1")"
-  printf '%s' "${last}" | grep -qE '^STATUS:[[:space:]]*[^[:space:]]'
+  case "${last}" in
+    STATUS:*)
+      rest="${last#STATUS:}"
+      rest="${rest#"${rest%%[![:space:]]*}"}"
+      [ -n "${rest}" ]
+      return $?
+      ;;
+  esac
+  return 1
 }
 
 last_status() {
   local last
   last="$(last_text_line "$1")"
-  last="$(printf '%s' "${last}" | sed -E 's/^STATUS:[[:space:]]*//')"
+  last="${last#STATUS:}"
+  last="${last#"${last%%[![:space:]]*}"}"
   printf '%s' "${last:0:80}"
 }
 
-wval() { sed -n "s/^$2=//p" "$1" | head -n 1; }
-
-elapsed() {
-  local s="$1"
-  if [ "${s}" -ge 3600 ]; then printf '%sh %sm' "$(( s / 3600 ))" "$(( s % 3600 / 60 ))"
-  else printf '%sm %ss' "$(( s / 60 ))" "$(( s % 60 ))"; fi
+# 一次读完 .wait 文件的全部字段，0 子进程（保留与原 head -n 1 相同的首次匹配语义）
+read_wait() {
+  local k v
+  W_THREAD=""; W_RESULT=""; W_REQUEST=""; W_LEAD=""; W_SESSION=""
+  W_CREATED="0"; W_DEADLINE="0"; W_READY_SINCE=""; W_BLOCKED_SINCE=""
+  while IFS='=' read -r k v || [ -n "${k}" ]; do
+    case "${k}" in
+      thread) [ -n "${W_THREAD}" ] || W_THREAD="${v}" ;;
+      result) [ -n "${W_RESULT}" ] || W_RESULT="${v}" ;;
+      request) [ -n "${W_REQUEST}" ] || W_REQUEST="${v}" ;;
+      lead) [ -n "${W_LEAD}" ] || W_LEAD="${v}" ;;
+      session) [ -n "${W_SESSION}" ] || W_SESSION="${v}" ;;
+      created) [ "${W_CREATED}" != "0" ] || W_CREATED="${v}" ;;
+      deadline) [ "${W_DEADLINE}" != "0" ] || W_DEADLINE="${v}" ;;
+      ready_since) [ -n "${W_READY_SINCE}" ] || W_READY_SINCE="${v}" ;;
+      blocked_since) [ -n "${W_BLOCKED_SINCE}" ] || W_BLOCKED_SINCE="${v}" ;;
+    esac
+  done < "$1"
 }
 
-fmt_duration() {
+format_elapsed() {
   local s="$1"
-  if [ "${s}" -eq 0 ]; then printf '0s'
-  elif [ $(( s % 3600 )) -eq 0 ]; then printf '%sh' "$(( s / 3600 ))"
-  elif [ $(( s % 60 )) -eq 0 ]; then printf '%sm' "$(( s / 60 ))"
-  else printf '%ss' "${s}"; fi
+  if [ "${s}" -ge 3600 ]; then
+    FMT_OUT="$(( s / 3600 ))h $(( s % 3600 / 60 ))m"
+  else
+    FMT_OUT="$(( s / 60 ))m $(( s % 60 ))s"
+  fi
 }
+
+format_duration() {
+  local s="$1"
+  if [ "${s}" -eq 0 ]; then FMT_OUT="0s"
+  elif [ $(( s % 3600 )) -eq 0 ]; then FMT_OUT="$(( s / 3600 ))h"
+  elif [ $(( s % 60 )) -eq 0 ]; then FMT_OUT="$(( s / 60 ))m"
+  else FMT_OUT="${s}s"; fi
+}
+
+fmt_duration() { format_duration "$1"; printf '%s' "${FMT_OUT}"; }
 
 # ---------- inbox：等待目录与 pane ----------
 
@@ -538,25 +571,30 @@ ensure_inbox() {
 }
 
 handle_wait() {
-  local f="$1" thread result lead session deadline now line status since harness snap
-  thread="$(wval "${f}" thread)"
-  result="$(wval "${f}" result)"
-  lead="$(wval "${f}" lead)"
-  session="$(wval "${f}" session)"
-  deadline="$(wval "${f}" deadline)"
+  local f="$1" now="$2" check_alive="$3"
+  local thread result lead session deadline line status since harness snap
+  read_wait "${f}"
+  thread="${W_THREAD}"
+  result="${W_RESULT}"
+  lead="${W_LEAD}"
+  session="${W_SESSION}"
+  deadline="${W_DEADLINE}"
   [ -n "${session}" ] || session="${INBOX_SESSION}"
-  now="$(date +%s)"
-  if ! target_alive "${lead}"; then
+  if [ "${check_alive}" = "1" ] && ! target_alive "${lead}"; then
     finish_wait "${f}" "lead_gone" "lead pane 已不存在，停止等待 ${thread}"
     return 0
   fi
   if result_ready "${result}"; then
-    since="$(wval "${f}" ready_since)"
+    since="${W_READY_SINCE}"
     if [ -z "${since}" ]; then
       printf 'ready_since=%s\n' "${now}" >> "${f}"
       return 0
     fi
     if [ $(( now - since )) -lt "${GRACE}" ]; then return 0; fi
+    if ! target_alive "${lead}"; then
+      finish_wait "${f}" "lead_gone" "lead pane 已不存在，停止等待 ${thread}"
+      return 0
+    fi
     harness="$(program_of "${lead}" "${session}")"
     if program_blocked_reason "${harness}" "${lead}" "${session}"; then
       finish_wait "${f}" "unsupported" "${thread}: ${BLOCK_REASON}，inbox 不操作它"
@@ -567,7 +605,7 @@ handle_wait() {
     if is_known_harness "${harness}"; then
       if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
         lock_release
-        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 没有停在输入界面上"
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 没有停在输入界面上" "${now}" "${W_BLOCKED_SINCE}"
         return 0
       fi
       line="$(input_line_for "${lead}" "${session}" "${harness}")"
@@ -588,13 +626,13 @@ handle_wait() {
         fi
       else
         lock_release
-        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 输入框被其它内容占用"
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 输入框被其它内容占用" "${now}" "${W_BLOCKED_SINCE}"
       fi
     else
       snap="$(capture_tail "${lead}" "${session}")"
       if [ -z "${snap}" ]; then
         lock_release
-        note_blocked "${f}" "${thread}" "RESULT 就绪，但读不到 lead 的屏幕"
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但读不到 lead 的屏幕" "${now}" "${W_BLOCKED_SINCE}"
         return 0
       fi
       line="$(input_line_for "${lead}" "${session}" "${harness}")"
@@ -614,6 +652,10 @@ handle_wait() {
       fi
     fi
   elif [ "${now}" -ge "${deadline}" ]; then
+    if ! target_alive "${lead}"; then
+      finish_wait "${f}" "lead_gone" "lead pane 已不存在，停止等待 ${thread}"
+      return 0
+    fi
     harness="$(program_of "${lead}" "${session}")"
     if program_blocked_reason "${harness}" "${lead}" "${session}"; then
       finish_wait "${f}" "unsupported" "${thread}: 等待超时，但${BLOCK_REASON}，inbox 不操作它"
@@ -623,13 +665,13 @@ handle_wait() {
       if is_known_harness "${harness}"; then
         if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
           lock_release
-          note_blocked "${f}" "${thread}" "等待超时，但 lead 没有停在输入界面上"
+          note_blocked "${f}" "${thread}" "等待超时，但 lead 没有停在输入界面上" "${now}" "${W_BLOCKED_SINCE}"
           return 0
         fi
         line="$(input_line_for "${lead}" "${session}" "${harness}")"
         if ! input_empty_for "${line}" "${harness}"; then
           lock_release
-          note_blocked "${f}" "${thread}" "等待超时，但 lead 输入框被其它内容占用"
+          note_blocked "${f}" "${thread}" "等待超时，但 lead 输入框被其它内容占用" "${now}" "${W_BLOCKED_SINCE}"
           return 0
         fi
       fi
@@ -647,47 +689,60 @@ handle_wait() {
 
 # lead 暂时不能被操作（输入框被占用，或没停在输入界面）：先等一会儿再试，超过上限后放弃并留下记录。
 note_blocked() {
-  local since now
-  now="$(date +%s)"
-  since="$(wval "$1" blocked_since)"
+  local f="$1" thread="$2" msg="$3" now="$4" since="$5"
   if [ -z "${since}" ]; then
-    printf 'blocked_since=%s\n' "${now}" >> "$1"
-    inbox_log "$2: $3，稍后重试"
+    printf 'blocked_since=%s\n' "${now}" >> "${f}"
+    inbox_log "${thread}: ${msg}，稍后重试"
   elif [ $(( now - since )) -ge "${STUCK_AFTER}" ]; then
-    finish_wait "$1" "stuck" "$2: $3，等待 ${STUCK_AFTER}s 后放弃，未通知"
+    finish_wait "${f}" "stuck" "${thread}: ${msg}，等待 ${STUCK_AFTER}s 后放弃，未通知"
   fi
 }
 
 finish_wait() {
-  local name
-  name="$(basename "$1" .wait).$2"
+  local base name
+  base="${1##*/}"
+  name="${base%.wait}.$2"
   printf 'outcome=%s\nnote=%s\nfinished=%s\n' "$2" "$3" "$(date +%s)" >> "$1"
   mv "$1" "${INBOX_DIR}/inbox/done/${name}"
   inbox_log "$3"
 }
 
 draw_inbox() {
-  local now="$1" pending="$2" idle="$3" last_busy="$4" f
-  printf '\033[H\033[2J'
-  printf 'inbox  %s\n\n' "${INBOX_DIR}"
+  local now="$1" now_hms="$2" pending="$3" idle="$4" last_busy="$5"
+  local f l line_str log_lines frame="" idle_str elapsed_str
+  local el=$'\033[K' nl=$'\n'
+  frame="inbox  ${INBOX_DIR}${el}${nl}${el}${nl}"
   if [ "${pending}" -eq 0 ]; then
     if [ "${idle}" -eq 0 ]; then
-      printf '没有等待中的任务。已关闭空闲自动退出（REX_MSG_INBOX_IDLE=0）。\n\n'
+      frame="${frame}没有等待中的任务。已关闭空闲自动退出（REX_MSG_INBOX_IDLE=0）。${el}${nl}${el}${nl}"
     else
-      printf '没有等待中的任务。空闲 %s 后自动关闭（已空闲 %s）。\n\n' \
-        "$(fmt_duration "${idle}")" "$(elapsed "$(( now - last_busy ))")"
+      format_duration "${idle}"; idle_str="${FMT_OUT}"
+      format_elapsed "$(( now - last_busy ))"; elapsed_str="${FMT_OUT}"
+      frame="${frame}没有等待中的任务。空闲 ${idle_str} 后自动关闭（已空闲 ${elapsed_str}）。${el}${nl}${el}${nl}"
     fi
   else
-    printf '%s  等待 %s 条\n' "$(date +%H:%M:%S)" "${pending}"
+    frame="${frame}${now_hms}  等待 ${pending} 条${el}${nl}"
     for f in "${INBOX_DIR}"/inbox/waits/*.wait; do
       [ -e "${f}" ] || continue
-      printf '  %-28s 已等 %-12s %s\n' "$(wval "${f}" thread)" \
-        "$(elapsed "$(( now - $(wval "${f}" created) ))")" "$(basename "$(wval "${f}" result)")"
+      read_wait "${f}"
+      format_elapsed "$(( now - W_CREATED ))"; elapsed_str="${FMT_OUT}"
+      printf -v line_str '  %-28s 已等 %-12s %s' "${W_THREAD}" "${elapsed_str}" "${W_RESULT##*/}"
+      frame="${frame}${line_str}${el}${nl}"
     done
-    printf '\n'
+    frame="${frame}${el}${nl}"
   fi
-  printf '最近:\n'
-  tail -n 4 "${INBOX_DIR}/inbox/inbox.log" 2>/dev/null | sed 's/^/  /' || true
+  frame="${frame}最近:${el}${nl}"
+  if [ -f "${INBOX_DIR}/inbox/inbox.log" ]; then
+    log_lines="$(tail -n 4 "${INBOX_DIR}/inbox/inbox.log" 2>/dev/null || true)"
+    if [ -n "${log_lines}" ]; then
+      while IFS= read -r l; do
+        frame="${frame}  ${l}${el}${nl}"
+      done <<EOF
+${log_lines}
+EOF
+    fi
+  fi
+  printf '\033[?2026h\033[H%s\033[J\033[?2026l' "${frame}"
 }
 
 inbox_run_cleanup() {
@@ -696,7 +751,7 @@ inbox_run_cleanup() {
 }
 
 cmd_inbox() {
-  local idle_spec="${2:-${INBOX_IDLE}}" idle now last_busy pending f old
+  local idle_spec="${2:-${INBOX_IDLE}}" idle now now_hms now_pair last_busy last_alive_check check_alive pending f old idle_label
   if ! idle="$(to_seconds "${idle_spec}")"; then
     die 65 "空闲退出时长写法不对: ${idle_spec}（示例 2h、30m、300 或 0）"
   fi
@@ -715,21 +770,37 @@ cmd_inbox() {
   fi
   echo $$ > "${INBOX_DIR}/inbox/.run/pid"
   trap 'lock_release; inbox_run_cleanup; printf "\033[?25h"' EXIT
-  printf '\033[?25l'
-  inbox_log "inbox 启动（pane ${SELF_BLOCK}，空闲退出 $(if [ "${idle}" -eq 0 ]; then printf '关闭'; else fmt_duration "${idle}"; fi)）"
+  printf '\033[?25l\033[H\033[2J'
+  if [ "${idle}" -eq 0 ]; then
+    idle_label="关闭"
+  else
+    format_duration "${idle}"; idle_label="${FMT_OUT}"
+  fi
+  inbox_log "inbox 启动（pane ${SELF_BLOCK}，空闲退出 ${idle_label}）"
   last_busy="$(date +%s)"
+  last_alive_check=0
   while :; do
-    now="$(date +%s)"
+    now_pair="$(date '+%s %H:%M:%S')"
+    now="${now_pair%% *}"
+    now_hms="${now_pair#* }"
+    check_alive=0
+    if [ $(( now - last_alive_check )) -ge "${ALIVE_CHECK_INTERVAL}" ]; then
+      check_alive=1
+      last_alive_check="${now}"
+    fi
     pending=0
     for f in "${INBOX_DIR}"/inbox/waits/*.wait; do
       [ -e "${f}" ] || continue
-      pending=$(( pending + 1 ))
-      handle_wait "${f}" || true
+      handle_wait "${f}" "${now}" "${check_alive}" || true
+      if [ -e "${f}" ]; then
+        pending=$(( pending + 1 ))
+      fi
     done
-    draw_inbox "${now}" "${pending}" "${idle}" "${last_busy}"
+    draw_inbox "${now}" "${now_hms}" "${pending}" "${idle}" "${last_busy}"
     if [ "${pending}" -eq 0 ]; then
       if [ "${idle}" -gt 0 ] && [ $(( now - last_busy )) -ge "${idle}" ]; then
-        inbox_log "空闲 $(fmt_duration "${idle}")，inbox 退出"
+        format_duration "${idle}"
+        inbox_log "空闲 ${FMT_OUT}，inbox 退出"
         printf '\033[2J\033[H'
         exit 0
       fi
@@ -964,7 +1035,9 @@ if ! INBOX_IDLE="$(to_seconds "${INBOX_IDLE_SPEC}")"; then
 fi
 INBOX_DIR=""; INBOX_SESSION=""; INBOX_BLOCK=""
 T_BLOCK=""; T_LABEL=""; T_WINDOW=""; T_SESSION=""; T_HARNESS=""
-BLOCK_REASON=""; PROMPT_REASON=""
+BLOCK_REASON=""; PROMPT_REASON=""; FMT_OUT=""
+W_THREAD=""; W_RESULT=""; W_REQUEST=""; W_LEAD=""; W_SESSION=""
+W_CREATED="0"; W_DEADLINE="0"; W_READY_SINCE=""; W_BLOCKED_SINCE=""
 
 [ $# -ge 1 ] || { usage; exit 64; }
 cmd="$1"
