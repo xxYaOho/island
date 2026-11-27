@@ -2,7 +2,7 @@
 title: Rex 终端消息通道行为
 type: concept
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-27
 sources: [raw/yes-subagents-rex-channel-verification-2026-11-26.md]
 topic: yes-subagents 工作流程与严格回合
 tags: [rex, terminal, paste, concurrency, channel]
@@ -36,6 +36,8 @@ Rex 消息协议依赖的终端通道实测行为。环境：本机 Rex server 0
 
 - Claude Code 在空闲和忙碌时，输入框下方都有一条横线；目录信任确认菜单没有这条横线。
 - Codex 在空闲和忙碌时，输入框下方都有快捷键提示（`for agents`、`for shortcuts`），忙碌时上报状态为 `working`。
+- Antigravity CLI（实测 `agy` 1.5.18）：`foreground.name` 为 `agy`，输入框以 `>` 开头且上下各有 `───` 分隔线；空闲时输入行内带模式占位提示（如 `Auto mode: edits & safe commands auto-approved (shift+tab to cycle)`），忙碌时为裸 `>`。实测未提交草稿可被识别并拦截，空闲占位识别后可正常送达并确认消费。
+- 未知非 shell TUI harness：不能假设固定提示符或占位文案；先在屏幕底部 8 行探测 `❯`/`›`/`>`/`»` 提示符行变化，无匹配时退化为对比发送/回车前后屏幕末尾 10 行快照 diff，已在带自定义占位符提示符和无提示符盒框 TUI 两种真实 pane 上通过验证。
 - Claude Code 会在运行中裁掉较早的终端回滚，事后抓屏拿不到完整对话；会话自身的记录文件保存了模型实际收到的原文。
 
 ## 程序状态

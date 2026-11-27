@@ -8,7 +8,7 @@
 #   rex-msg.sh send <消息文件>
 #   rex-msg.sh say --to <pane 标签|block:id> --thread <thread> "<单行文本>" [--window <id>]
 #   rex-msg.sh clear --to <pane 标签|block:id> [--window <id>]
-#   rex-msg.sh inbox <消息目录> [空闲退出秒数]    由 send 在 inbox pane 里自动启动，不手动运行
+#   rex-msg.sh inbox <消息目录> [空闲退出时长]    由 send 在 inbox pane 里自动启动，不手动运行
 set -euo pipefail
 export LC_ALL=en_US.UTF-8
 
@@ -21,6 +21,7 @@ if [ -z "${REX}" ] || [ ! -x "${REX}" ]; then
   REX="$(command -v rex 2>/dev/null || true)"
 fi
 DEFAULT_TIMEOUT="4h"
+DEFAULT_INBOX_IDLE="2h"
 GRACE=8           # RESULT 就绪后先给回送方留出自己发通知的时间，避免重复通知
 STUCK_AFTER=120   # lead 输入框被其它内容占用时最多等多久，超时后不强行提交
 LOCK_STALE=120    # 持锁方崩溃后，锁保留多久视为陈旧
@@ -66,19 +67,63 @@ block_label() { "${REX}" block inspect "$1" --json 2>/dev/null | jq -r '.block.l
 
 panes_json() { "${REX}" block ls -w "$1" --json; }
 
-foreground_json() { "${REX}" block call -b "$1" process 2>/dev/null || true; }
+foreground_json() { "${REX}" block call -s "${2:-$1}" -b "$1" process 2>/dev/null || true; }
 
 program_of() {
-  local j name path
-  j="$(foreground_json "$1")"
+  local j name path base
+  j="$(foreground_json "$1" "${2:-}")"
   name="$(printf '%s' "${j}" | jq -r '.foreground.name // ""' 2>/dev/null || true)"
   path="$(printf '%s' "${j}" | jq -r '.foreground.path // ""' 2>/dev/null || true)"
-  case "${name}" in
+  base="${name#-}"
+  case "${base}" in
     codex) printf 'codex' ;;
+    agy) printf 'agy' ;;
     [0-9]*.[0-9]*.[0-9]*) printf 'claude' ;;
-    *) case "${path}" in */claude/*) printf 'claude' ;; *) printf '%s' "${name}" ;; esac ;;
+    *)
+      case "${path}" in
+        */claude/*) printf 'claude' ;;
+        */agy) printf 'agy' ;;
+        *) printf '%s' "${base}" ;;
+      esac
+      ;;
   esac
   return 0
+}
+
+is_known_harness() {
+  case "$1" in
+    claude|codex|agy) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# 返回 0 表示明确禁止发送（无前台进程、普通 shell 或 inbox 自身）；原因写入 BLOCK_REASON。
+program_blocked_reason() {
+  local prog="$1" block="$2" session="${3:-}" j label
+  BLOCK_REASON=""
+  case "${prog}" in
+    "")
+      BLOCK_REASON="目标 pane 没有运行中的前台程序"
+      return 0
+      ;;
+    zsh|bash|sh|fish|dash|ksh|tcsh|csh|nu|pwsh|login)
+      BLOCK_REASON="目标 pane 跑的是 shell（\`${prog}\`），发送文字会被当成命令执行"
+      return 0
+      ;;
+  esac
+  j="$(foreground_json "${block}" "${session}")"
+  if printf '%s' "${j}" | jq -e '([.foreground, (.ancestors[]?)] | any(. != null and (((.path // "") | contains("rex-msg.sh")) or ((.argv0 // "") | contains("rex-msg.sh")))))' >/dev/null 2>&1; then
+    BLOCK_REASON="目标 pane 运行的是 inbox（rex-msg.sh），不是 agent"
+    return 0
+  fi
+  if [ "${prog}" = "sleep" ]; then
+    label="$(block_label "${block}")"
+    if [ "${label}" = "inbox" ]; then
+      BLOCK_REASON="目标 pane 运行的是 inbox，不是 agent"
+      return 0
+    fi
+  fi
+  return 1
 }
 
 resolve_target() {
@@ -142,15 +187,47 @@ trap 'lock_release' EXIT
 
 # ---------- 输入框：读取、送达、确认 ----------
 
-input_line() {
-  "${REX}" capture -s "$2" -b "$1" --trim 2>/dev/null | grep -E '^[[:space:]]*(❯|›)' | tail -n 1 || true
+capture_pane() { "${REX}" capture -s "$2" -b "$1" --trim 2>/dev/null; }
+
+capture_tail() { capture_pane "$1" "$2" | tail -n 10 || true; }
+
+input_line_for() {
+  local harness="${3:-}"
+  case "${harness}" in
+    claude) capture_pane "$1" "$2" | grep -E '^[[:space:]]*❯' | tail -n 1 || true ;;
+    codex) capture_pane "$1" "$2" | grep -E '^[[:space:]]*›' | tail -n 1 || true ;;
+    agy) capture_pane "$1" "$2" | grep -E '^[[:space:]]*>([[:space:]]|$)' | tail -n 1 || true ;;
+    *) capture_pane "$1" "$2" | tail -n 8 | grep -E '^[[:space:]]*(❯|›|>|»)([[:space:]]|$)' | tail -n 1 || true ;;
+  esac
 }
 
-input_empty() {
-  local body
-  body="$(printf '%s' "$1" | sed -E 's/^[[:space:]]*(❯|›)[[:space:]]*//')"
-  case "${body}" in
-    ""|"Ask Codex to do anything"*|"Press up to edit queued messages"*) return 0 ;;
+input_empty_for() {
+  local line="$1" harness="${2:-}" body
+  case "${harness}" in
+    claude)
+      body="$(printf '%s' "${line}" | sed -E 's/^[[:space:]]*❯[[:space:]]*//')"
+      case "${body}" in
+        ""|"Press up to edit queued messages"*) return 0 ;;
+      esac
+      ;;
+    codex)
+      body="$(printf '%s' "${line}" | sed -E 's/^[[:space:]]*›[[:space:]]*//')"
+      case "${body}" in
+        ""|"Ask Codex to do anything"*|"Press up to edit queued messages"*) return 0 ;;
+      esac
+      ;;
+    agy)
+      body="$(printf '%s' "${line}" | sed -E 's/^[[:space:]]*>[[:space:]]*//')"
+      case "${body}" in
+        ""|*"(shift+tab to cycle)"*|"Press up to edit queued messages"*) return 0 ;;
+      esac
+      ;;
+    *)
+      body="$(printf '%s' "${line}" | sed -E 's/^[[:space:]]*(❯|›|>|»)[[:space:]]*//')"
+      case "${body}" in
+        ""|"Press up to edit queued messages"*) return 0 ;;
+      esac
+      ;;
   esac
   return 1
 }
@@ -165,28 +242,45 @@ paste_file() {
     | "${REX}" api call -s "$2" block.event - >/dev/null 2>&1
 }
 
-# 只在目标确实停在输入界面时才发送。Claude Code 的输入框下方有一条横线，Codex 的输入框下方有快捷键提示；
-# 信任确认、权限选择这类菜单没有这些特征，此时输入加回车等于替人做选择，所以一律拒绝。
+# 已知 harness（claude / codex / agy）检查是否确实停在输入界面，避开信任确认、权限选择这类菜单；
+# 未知非 shell harness 不因界面特征未知而拒绝，只确认能读到屏幕，由送达层走通用提示符或屏幕 diff 兜底。
 # at_prompt_check 只返回 0/1 并把原因放进 PROMPT_REASON，供 inbox 这类不能中途退出的调用方使用。
 at_prompt_check() {
-  local capture last after
+  local capture last after harness="$3"
   PROMPT_REASON=""
-  if ! capture="$("${REX}" capture -s "$2" -b "$1" --trim 2>/dev/null)"; then
+  if ! capture="$(capture_pane "$1" "$2")"; then
     PROMPT_REASON="读不到目标 pane 的屏幕: $1"
     return 1
   fi
-  last="$(printf '%s\n' "${capture}" | grep -n -E '^[[:space:]]*(❯|›)' | tail -n 1 | cut -d: -f1)"
-  if [ -z "${last}" ]; then
-    PROMPT_REASON="目标 pane 上没有找到可识别的输入框。这样是为了避免把文字输进 shell 或别的程序"
-    return 1
-  fi
-  after="$(printf '%s\n' "${capture}" | tail -n +"$(( last + 1 ))")"
-  case "$3" in
+  case "${harness}" in
     claude)
+      last="$(printf '%s\n' "${capture}" | grep -n -E '^[[:space:]]*❯' | tail -n 1 | cut -d: -f1)"
+      if [ -z "${last}" ]; then
+        PROMPT_REASON="目标 pane 上没有找到 Claude Code 的输入框"
+        return 1
+      fi
+      after="$(printf '%s\n' "${capture}" | tail -n +"$(( last + 1 ))")"
       printf '%s\n' "${after}" | grep -q '^───' || { PROMPT_REASON="目标 pane 没有停在输入界面上（可能正停在确认或选择菜单里）"; return 1; }
       ;;
     codex)
+      last="$(printf '%s\n' "${capture}" | grep -n -E '^[[:space:]]*›' | tail -n 1 | cut -d: -f1)"
+      if [ -z "${last}" ]; then
+        PROMPT_REASON="目标 pane 上没有找到 Codex 的输入框"
+        return 1
+      fi
+      after="$(printf '%s\n' "${capture}" | tail -n +"$(( last + 1 ))")"
       printf '%s\n' "${after}" | grep -qE 'for shortcuts|for agents' || { PROMPT_REASON="目标 pane 没有停在输入界面上（可能正停在确认或选择菜单里）"; return 1; }
+      ;;
+    agy)
+      last="$(printf '%s\n' "${capture}" | grep -n -E '^[[:space:]]*>([[:space:]]|$)' | tail -n 1 | cut -d: -f1)"
+      if [ -z "${last}" ]; then
+        PROMPT_REASON="目标 pane 上没有找到 agy 的输入框"
+        return 1
+      fi
+      after="$(printf '%s\n' "${capture}" | tail -n +"$(( last + 1 ))")"
+      printf '%s\n' "${after}" | grep -q '^───' || { PROMPT_REASON="目标 pane 没有停在输入界面上（可能正停在确认或选择菜单里）"; return 1; }
+      ;;
+    *)
       ;;
   esac
   return 0
@@ -200,55 +294,114 @@ at_prompt() {
 
 # 回车之后确认消息已被 harness 消费：输入框清空，或里面的内容已经不是刚送入的那条，都算已消费。
 # 只有内容原样未动时才补发回车，避免把后来出现的输入（比如人正在写的话）替人提交。
-wait_consumed() {
-  local try line
+wait_consumed_prompt() {
+  local block="$1" session="$2" harness="$3" sent_line="$4" prev_line="${5:-}" try line
   for try in 1 2 3; do
-    if ! key_enter "$1" "$2"; then return 1; fi
+    if ! key_enter "${block}" "${session}"; then return 1; fi
     sleep 1.5
-    line="$(input_line "$1" "$2")"
-    if input_empty "${line}"; then return 0; fi
-    if [ "${line}" != "$3" ]; then return 0; fi
+    line="$(input_line_for "${block}" "${session}" "${harness}")"
+    if [ -n "${prev_line}" ] && [ "${line}" = "${prev_line}" ]; then return 0; fi
+    if input_empty_for "${line}" "${harness}"; then return 0; fi
+    if [ "${line}" != "${sent_line}" ]; then return 0; fi
+  done
+  return 1
+}
+
+# 未知 TUI 兜底：回车后屏幕底部内容发生变化即视为已消费；原样未动时最多补发两次回车。
+wait_consumed_diff() {
+  local block="$1" session="$2" snap_pasted="$3" try snap_after
+  for try in 1 2 3; do
+    if ! key_enter "${block}" "${session}"; then return 1; fi
+    sleep 1.5
+    snap_after="$(capture_tail "${block}" "${session}")"
+    if [ "${snap_after}" != "${snap_pasted}" ]; then return 0; fi
   done
   return 1
 }
 
 deliver_paste() {
-  local before
-  if ! paste_file "$1" "$2" "$3"; then return 1; fi
-  sleep 0.8
-  before="$(input_line "$1" "$2")"
-  if input_empty "${before}"; then
-    echo "${SELF_NAME}: paste 没有进入目标 pane 的输入框" >&2
-    return 1
+  local block="$1" session="$2" file="$3" harness="${4:-}" pre_line pre_snap post_line post_snap
+  if is_known_harness "${harness}"; then
+    if ! paste_file "${block}" "${session}" "${file}"; then return 1; fi
+    sleep 0.8
+    post_line="$(input_line_for "${block}" "${session}" "${harness}")"
+    if input_empty_for "${post_line}" "${harness}"; then
+      echo "${SELF_NAME}: paste 没有进入目标 pane 的输入框" >&2
+      return 1
+    fi
+    wait_consumed_prompt "${block}" "${session}" "${harness}" "${post_line}"
+    return $?
   fi
-  wait_consumed "$1" "$2" "${before}"
+  pre_line="$(input_line_for "${block}" "${session}" "${harness}")"
+  pre_snap="$(capture_tail "${block}" "${session}")"
+  if ! paste_file "${block}" "${session}" "${file}"; then return 1; fi
+  sleep 0.8
+  post_line="$(input_line_for "${block}" "${session}" "${harness}")"
+  if [ -n "${post_line}" ] && [ "${post_line}" != "${pre_line}" ]; then
+    wait_consumed_prompt "${block}" "${session}" "${harness}" "${post_line}" "${pre_line}"
+    return $?
+  fi
+  post_snap="$(capture_tail "${block}" "${session}")"
+  if [ "${post_snap}" = "${pre_snap}" ]; then
+    sleep 0.5
+    post_snap="$(capture_tail "${block}" "${session}")"
+    if [ "${post_snap}" = "${pre_snap}" ]; then
+      echo "${SELF_NAME}: paste 没有反映在目标 pane 的屏幕上" >&2
+      return 1
+    fi
+  fi
+  wait_consumed_diff "${block}" "${session}" "${post_snap}"
 }
 
 deliver_line() {
-  local before
-  if ! type_line "$1" "$2" "$3"; then return 1; fi
-  sleep 0.5
-  before="$(input_line "$1" "$2")"
-  if input_empty "${before}"; then
-    echo "${SELF_NAME}: 文字没有进入目标 pane 的输入框" >&2
-    return 1
+  local block="$1" session="$2" text="$3" harness="${4:-}" pre_line pre_snap post_line post_snap
+  if is_known_harness "${harness}"; then
+    if ! type_line "${block}" "${session}" "${text}"; then return 1; fi
+    sleep 0.5
+    post_line="$(input_line_for "${block}" "${session}" "${harness}")"
+    if input_empty_for "${post_line}" "${harness}"; then
+      echo "${SELF_NAME}: 文字没有进入目标 pane 的输入框" >&2
+      return 1
+    fi
+    wait_consumed_prompt "${block}" "${session}" "${harness}" "${post_line}"
+    return $?
   fi
-  wait_consumed "$1" "$2" "${before}"
+  pre_line="$(input_line_for "${block}" "${session}" "${harness}")"
+  pre_snap="$(capture_tail "${block}" "${session}")"
+  if ! type_line "${block}" "${session}" "${text}"; then return 1; fi
+  sleep 0.5
+  post_line="$(input_line_for "${block}" "${session}" "${harness}")"
+  if [ -n "${post_line}" ] && [ "${post_line}" != "${pre_line}" ]; then
+    wait_consumed_prompt "${block}" "${session}" "${harness}" "${post_line}" "${pre_line}"
+    return $?
+  fi
+  post_snap="$(capture_tail "${block}" "${session}")"
+  if [ "${post_snap}" = "${pre_snap}" ]; then
+    sleep 0.5
+    post_snap="$(capture_tail "${block}" "${session}")"
+    if [ "${post_snap}" = "${pre_snap}" ]; then
+      echo "${SELF_NAME}: 文字没有反映在目标 pane 的屏幕上" >&2
+      return 1
+    fi
+  fi
+  wait_consumed_diff "${block}" "${session}" "${post_snap}"
 }
 
-# 发送前统一做的前置检查：目标还活着、跑的是受支持的 harness、停在输入界面、输入框是空的。
-# 只认 Claude Code 和 Codex，是为了不把文字输进 shell；要求输入框为空，是为了回车时不把别人未提交的内容一起提交。
+# 发送前统一做的前置检查：目标还活着、不是 shell / inbox；
+# 已知 harness（claude / codex / agy）额外要求停在输入界面且输入框为空；
+# 其它非 shell harness 不按程序名拦截，只确认屏幕可读，由 deliver_* 走通用提示符或屏幕 diff。
 prepare_target() {
-  local harness
+  T_HARNESS=""
   if ! target_alive "$1"; then die 65 "目标 pane 已不存在: $1"; fi
-  harness="$(program_of "$1")"
-  case "${harness}" in
-    claude|codex) ;;
-    *) die 65 "目标 pane 跑的是 \`${harness:-未知程序}\`，不是 Claude Code 或 Codex，未发送" ;;
-  esac
-  at_prompt "$1" "$2" "${harness}"
-  if ! input_empty "$(input_line "$1" "$2")"; then
-    die 65 "目标 pane 的输入框里有未提交的内容，未发送：回车会把它一起提交。先提交或清空它，再重试"
+  T_HARNESS="$(program_of "$1" "$2")"
+  if program_blocked_reason "${T_HARNESS}" "$1" "$2"; then
+    die 65 "${BLOCK_REASON}，未发送"
+  fi
+  at_prompt "$1" "$2" "${T_HARNESS}"
+  if is_known_harness "${T_HARNESS}"; then
+    if ! input_empty_for "$(input_line_for "$1" "$2" "${T_HARNESS}")" "${T_HARNESS}"; then
+      die 65 "目标 pane 的输入框里有未提交的内容，未发送：回车会把它一起提交。先提交或清空它，再重试"
+    fi
   fi
 }
 
@@ -326,6 +479,14 @@ elapsed() {
   else printf '%sm %ss' "$(( s / 60 ))" "$(( s % 60 ))"; fi
 }
 
+fmt_duration() {
+  local s="$1"
+  if [ "${s}" -eq 0 ]; then printf '0s'
+  elif [ $(( s % 3600 )) -eq 0 ]; then printf '%sh' "$(( s / 3600 ))"
+  elif [ $(( s % 60 )) -eq 0 ]; then printf '%sm' "$(( s / 60 ))"
+  else printf '%ss' "${s}"; fi
+}
+
 # ---------- inbox：等待目录与 pane ----------
 
 inbox_log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$1" >> "${INBOX_DIR}/inbox/inbox.log"; }
@@ -377,7 +538,7 @@ ensure_inbox() {
 }
 
 handle_wait() {
-  local f="$1" thread result lead session deadline now line status since harness
+  local f="$1" thread result lead session deadline now line status since harness snap
   thread="$(wval "${f}" thread)"
   result="$(wval "${f}" result)"
   lead="$(wval "${f}" lead)"
@@ -389,12 +550,6 @@ handle_wait() {
     finish_wait "${f}" "lead_gone" "lead pane 已不存在，停止等待 ${thread}"
     return 0
   fi
-  # inbox 只操作停在输入界面的 Claude Code 或 Codex pane；其它情况一律不动，留给人处理。
-  harness="$(program_of "${lead}")"
-  if [ "${harness}" != "claude" ] && [ "${harness}" != "codex" ]; then
-    finish_wait "${f}" "unsupported" "${thread}: lead pane 跑的是 ${harness:-未知程序}，不是 Claude Code 或 Codex，inbox 不操作它"
-    return 0
-  fi
   if result_ready "${result}"; then
     since="$(wval "${f}" ready_since)"
     if [ -z "${since}" ]; then
@@ -402,41 +557,83 @@ handle_wait() {
       return 0
     fi
     if [ $(( now - since )) -lt "${GRACE}" ]; then return 0; fi
-    if ! lock_try "${lead}" 5; then return 0; fi
-    if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
-      lock_release
-      note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 没有停在输入界面上"
+    harness="$(program_of "${lead}" "${session}")"
+    if program_blocked_reason "${harness}" "${lead}" "${session}"; then
+      finish_wait "${f}" "unsupported" "${thread}: ${BLOCK_REASON}，inbox 不操作它"
       return 0
     fi
-    line="$(input_line "${lead}" "${session}")"
+    if ! lock_try "${lead}" 5; then return 0; fi
     status="$(last_status "${result}")"
-    if printf '%s' "${line}" | grep -qF "[rex:${thread}]"; then
-      if key_enter "${lead}" "${session}"; then
+    if is_known_harness "${harness}"; then
+      if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
         lock_release
-        finish_wait "${f}" "flushed" "${thread}: RESULT 就绪，对方漏发回车，已替 lead 回车"
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 没有停在输入界面上"
+        return 0
+      fi
+      line="$(input_line_for "${lead}" "${session}" "${harness}")"
+      if printf '%s' "${line}" | grep -qF "[rex:${thread}]"; then
+        if wait_consumed_prompt "${lead}" "${session}" "${harness}" "${line}"; then
+          lock_release
+          finish_wait "${f}" "flushed" "${thread}: RESULT 就绪，对方漏发回车，已替 lead 回车"
+        else
+          lock_release
+        fi
+      elif input_empty_for "${line}" "${harness}"; then
+        if deliver_line "${lead}" "${session}" "[rex:${thread}] STATUS: ${status} file: ${result}（由 inbox 代达：未收到回送）" "${harness}"; then
+          lock_release
+          finish_wait "${f}" "notified" "${thread}: RESULT 就绪但未收到回送，已通知 lead 读取文件"
+        else
+          lock_release
+          inbox_log "${thread}: RESULT 就绪，但通知没能送进 lead 的输入框，下一轮重试"
+        fi
       else
         lock_release
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 输入框被其它内容占用"
       fi
-    elif input_empty "${line}"; then
-      if deliver_line "${lead}" "${session}" "[rex:${thread}] STATUS: ${status} file: ${result}（由 inbox 代达：未收到回送）"; then
+    else
+      snap="$(capture_tail "${lead}" "${session}")"
+      if [ -z "${snap}" ]; then
+        lock_release
+        note_blocked "${f}" "${thread}" "RESULT 就绪，但读不到 lead 的屏幕"
+        return 0
+      fi
+      line="$(input_line_for "${lead}" "${session}" "${harness}")"
+      if printf '%s' "${line}" | grep -qF "[rex:${thread}]"; then
+        if wait_consumed_prompt "${lead}" "${session}" "${harness}" "${line}"; then
+          lock_release
+          finish_wait "${f}" "flushed" "${thread}: RESULT 就绪，对方漏发回车，已替 lead 回车"
+        else
+          lock_release
+        fi
+      elif deliver_line "${lead}" "${session}" "[rex:${thread}] STATUS: ${status} file: ${result}（由 inbox 代达：未收到回送）" "${harness}"; then
         lock_release
         finish_wait "${f}" "notified" "${thread}: RESULT 就绪但未收到回送，已通知 lead 读取文件"
       else
         lock_release
-        inbox_log "${thread}: RESULT 就绪，但通知没能送进 lead 的输入框，下一轮重试"
+        inbox_log "${thread}: RESULT 就绪，但通知没能送进 lead 的界面，下一轮重试"
       fi
-    else
-      lock_release
-      note_blocked "${f}" "${thread}" "RESULT 就绪，但 lead 输入框被其它内容占用"
     fi
   elif [ "${now}" -ge "${deadline}" ]; then
+    harness="$(program_of "${lead}" "${session}")"
+    if program_blocked_reason "${harness}" "${lead}" "${session}"; then
+      finish_wait "${f}" "unsupported" "${thread}: 等待超时，但${BLOCK_REASON}，inbox 不操作它"
+      return 0
+    fi
     if lock_try "${lead}" 5; then
-      if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
-        lock_release
-        note_blocked "${f}" "${thread}" "等待超时，但 lead 没有停在输入界面上"
-        return 0
+      if is_known_harness "${harness}"; then
+        if ! at_prompt_check "${lead}" "${session}" "${harness}"; then
+          lock_release
+          note_blocked "${f}" "${thread}" "等待超时，但 lead 没有停在输入界面上"
+          return 0
+        fi
+        line="$(input_line_for "${lead}" "${session}" "${harness}")"
+        if ! input_empty_for "${line}" "${harness}"; then
+          lock_release
+          note_blocked "${f}" "${thread}" "等待超时，但 lead 输入框被其它内容占用"
+          return 0
+        fi
       fi
-      if deliver_line "${lead}" "${session}" "[rex:${thread}] WATCH: 等待超时，RESULT 仍未出现: ${result}"; then
+      if deliver_line "${lead}" "${session}" "[rex:${thread}] WATCH: 等待超时，RESULT 仍未出现: ${result}" "${harness}"; then
         lock_release
         finish_wait "${f}" "timeout" "${thread}: 等待超时，已通知 lead"
       else
@@ -470,11 +667,16 @@ finish_wait() {
 }
 
 draw_inbox() {
-  local now="$1" pending="$2" idle="$3" f
+  local now="$1" pending="$2" idle="$3" last_busy="$4" f
   printf '\033[H\033[2J'
   printf 'inbox  %s\n\n' "${INBOX_DIR}"
   if [ "${pending}" -eq 0 ]; then
-    printf '没有等待中的任务。空闲 %s 秒后自动关闭。\n\n' "${idle}"
+    if [ "${idle}" -eq 0 ]; then
+      printf '没有等待中的任务。已关闭空闲自动退出（REX_MSG_INBOX_IDLE=0）。\n\n'
+    else
+      printf '没有等待中的任务。空闲 %s 后自动关闭（已空闲 %s）。\n\n' \
+        "$(fmt_duration "${idle}")" "$(elapsed "$(( now - last_busy ))")"
+    fi
   else
     printf '%s  等待 %s 条\n' "$(date +%H:%M:%S)" "${pending}"
     for f in "${INBOX_DIR}"/inbox/waits/*.wait; do
@@ -494,7 +696,10 @@ inbox_run_cleanup() {
 }
 
 cmd_inbox() {
-  local idle="${2:-${INBOX_IDLE:-300}}" now last_busy pending f old
+  local idle_spec="${2:-${INBOX_IDLE}}" idle now last_busy pending f old
+  if ! idle="$(to_seconds "${idle_spec}")"; then
+    die 65 "空闲退出时长写法不对: ${idle_spec}（示例 2h、30m、300 或 0）"
+  fi
   INBOX_DIR="$1"
   rex_ready
   INBOX_SESSION="${SELF_SESSION}"
@@ -511,7 +716,7 @@ cmd_inbox() {
   echo $$ > "${INBOX_DIR}/inbox/.run/pid"
   trap 'lock_release; inbox_run_cleanup; printf "\033[?25h"' EXIT
   printf '\033[?25l'
-  inbox_log "inbox 启动（pane ${SELF_BLOCK}）"
+  inbox_log "inbox 启动（pane ${SELF_BLOCK}，空闲退出 $(if [ "${idle}" -eq 0 ]; then printf '关闭'; else fmt_duration "${idle}"; fi)）"
   last_busy="$(date +%s)"
   while :; do
     now="$(date +%s)"
@@ -521,10 +726,10 @@ cmd_inbox() {
       pending=$(( pending + 1 ))
       handle_wait "${f}" || true
     done
-    draw_inbox "${now}" "${pending}" "${idle}"
+    draw_inbox "${now}" "${pending}" "${idle}" "${last_busy}"
     if [ "${pending}" -eq 0 ]; then
-      if [ $(( now - last_busy )) -ge "${idle}" ]; then
-        inbox_log "空闲 ${idle}s，inbox 退出"
+      if [ "${idle}" -gt 0 ] && [ $(( now - last_busy )) -ge "${idle}" ]; then
+        inbox_log "空闲 $(fmt_duration "${idle}")，inbox 退出"
         printf '\033[2J\033[H'
         exit 0
       fi
@@ -651,7 +856,7 @@ cmd_new() {
 }
 
 cmd_send() {
-  local file status msgdir harness
+  local file status msgdir
   [ -f "$1" ] || die 65 "消息文件不存在: $1"
   file="$(abspath "$1")"
   header_parse "${file}"
@@ -672,28 +877,28 @@ cmd_send() {
     fi
     status="$(last_status "${file}")"
     prepare_target "${H_TO_BLOCK}" "${H_SESSION}"
-    if deliver_line "${H_TO_BLOCK}" "${H_SESSION}" "[rex:${H_THREAD}] STATUS: ${status} file: ${file}"; then
+    if deliver_line "${H_TO_BLOCK}" "${H_SESSION}" "[rex:${H_THREAD}] STATUS: ${status} file: ${file}" "${T_HARNESS}"; then
       lock_release
     else
       lock_release
-      die 70 "通知已输入 ${H_TO_BLOCK}，但对方的输入框没有清空。请抓屏确认，不要整条重发"
+      die 70 "通知已输入 ${H_TO_BLOCK}，但对方界面没有确认消费。请抓屏确认，不要整条重发"
     fi
     ack_wait "${msgdir}" "${file}"
     echo "${SELF_NAME}: 已回报 pane \`${H_TO_BLOCK}\`（STATUS: ${status}）"
     return 0
   fi
   prepare_target "${H_TO_BLOCK}" "${H_SESSION}"
-  if deliver_paste "${H_TO_BLOCK}" "${H_SESSION}" "${file}"; then
+  if deliver_paste "${H_TO_BLOCK}" "${H_SESSION}" "${file}" "${T_HARNESS}"; then
     lock_release
   else
     lock_release
-    die 70 "消息已贴入 ${H_TO_BLOCK}，但对方的输入框没有清空。请抓屏确认，不要整条重发"
+    die 70 "消息已贴入 ${H_TO_BLOCK}，但对方界面没有确认消费。请抓屏确认，不要整条重发"
   fi
-  echo "${SELF_NAME}: 已送达 pane \`${H_TO_BLOCK}\`，对方输入框已清空"
+  echo "${SELF_NAME}: 已送达 pane \`${H_TO_BLOCK}\`，已确认消费"
   if [ -n "${H_RESULT}" ]; then
     if [ -n "${H_TIMEOUT}" ] && enqueue_wait "${msgdir}" "${H_THREAD}" "${H_RESULT}" "${file}" "${H_TIMEOUT}"; then
-      ensure_inbox "${msgdir}" "${INBOX_IDLE:-300}"
-      echo "${SELF_NAME}: 已登记等待 ${H_RESULT}（超时 ${H_TIMEOUT}s），inbox: ${INBOX_BLOCK}"
+      ensure_inbox "${msgdir}" "${INBOX_IDLE}"
+      echo "${SELF_NAME}: 已登记等待 ${H_RESULT}（超时 $(fmt_duration "${H_TIMEOUT}")），inbox: ${INBOX_BLOCK}"
     fi
   fi
 }
@@ -721,11 +926,11 @@ cmd_say() {
   resolve_target "${to_spec}" "${win}"
   lock_acquire "${T_BLOCK}" 30
   prepare_target "${T_BLOCK}" "${T_SESSION}"
-  if deliver_line "${T_BLOCK}" "${T_SESSION}" "[rex:${thread}] ${text}"; then
+  if deliver_line "${T_BLOCK}" "${T_SESSION}" "[rex:${thread}] ${text}" "${T_HARNESS}"; then
     lock_release
   else
     lock_release
-    die 70 "文字已输入 ${T_BLOCK}，但对方的输入框没有清空。请抓屏确认，不要整条重发"
+    die 70 "文字已输入 ${T_BLOCK}，但对方界面没有确认消费。请抓屏确认，不要整条重发"
   fi
   echo "${SELF_NAME}: 已送达 pane \`${T_BLOCK}\`"
 }
@@ -744,18 +949,22 @@ cmd_clear() {
   resolve_target "${to_spec}" "${win}"
   lock_acquire "${T_BLOCK}" 30
   prepare_target "${T_BLOCK}" "${T_SESSION}"
-  if deliver_line "${T_BLOCK}" "${T_SESSION}" "/clear"; then
+  if deliver_line "${T_BLOCK}" "${T_SESSION}" "/clear" "${T_HARNESS}"; then
     lock_release
   else
     lock_release
-    die 70 "/clear 已输入 ${T_BLOCK}，但对方的输入框没有清空。请抓屏确认"
+    die 70 "/clear 已输入 ${T_BLOCK}，但对方界面没有确认消费。请抓屏确认"
   fi
   echo "${SELF_NAME}: 已向 pane \`${T_BLOCK}\` 发送 /clear"
 }
 
-INBOX_IDLE="${REX_MSG_INBOX_IDLE:-300}"
+INBOX_IDLE_SPEC="${REX_MSG_INBOX_IDLE:-${DEFAULT_INBOX_IDLE}}"
+if ! INBOX_IDLE="$(to_seconds "${INBOX_IDLE_SPEC}")"; then
+  die 65 "REX_MSG_INBOX_IDLE 时长写法不对: ${INBOX_IDLE_SPEC}（示例 2h、30m、300 或 0）"
+fi
 INBOX_DIR=""; INBOX_SESSION=""; INBOX_BLOCK=""
-T_BLOCK=""; T_LABEL=""; T_WINDOW=""; T_SESSION=""
+T_BLOCK=""; T_LABEL=""; T_WINDOW=""; T_SESSION=""; T_HARNESS=""
+BLOCK_REASON=""; PROMPT_REASON=""
 
 [ $# -ge 1 ] || { usage; exit 64; }
 cmd="$1"
