@@ -43,7 +43,7 @@ Island 是一座个人工作岛屿：**空白岛 + 基建**。提供规范与基
 
 可安装 skill 的清单与共同约束见 `skills/AGENTS.md`。意图 → skill 的对照以 `skills/island` 路由表为准。
 
-已收拢：`island`、`recruit`、`yes-subagents`、`yes-swiki`、`yes-handoff`、`yes-designer`、`go-spec`、`go-trail`。
+已收拢：`island`、`recruit`、`yes-subagents`、`yes-swiki`、`yes-handoff`、`yes-designer`、`go-spec`、`go-trail`、`go-eval`。
 
 尚未收拢的能力（路由表中仍标未就绪）：项目组队 / 选人、向导。
 

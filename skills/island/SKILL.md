@@ -37,6 +37,7 @@ description: >
 | 设计落地 / 继承页面 / sketch 到已有前端 | `yes-designer` | `skills/yes-designer` | **就绪** |
 | 规划 / 切片计划 / spec / 开一条可执行计划 | `go-spec` | `skills/go-spec` | **就绪** |
 | 慢慢聊 / 沉思对话 / trail / fireside | `go-trail` | `skills/go-trail` | **就绪** |
+| 评估 skill / 跑 eval / 消融验证 / 测触发 | `go-eval` | `skills/go-eval` | **就绪** |
 | 组队 / 酒馆 / 这个项目要谁 / 选人派工 | team selection | （待建） | 未就绪 |
 | 指引 / 搬家 / 怎么开始用岛 | guide | （待建） | 未就绪 |
 | 只说了 `/island` 或「上岛」无下文 | — | 本技能 | 列出已就绪入口 + `skills/AGENTS.md` 与门廊 `AGENTS.md` |

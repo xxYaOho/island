@@ -45,3 +45,4 @@ ln -s <本技能目录的绝对路径> ~/.agents/skills/<skill-id>
 | `yes-designer` | 在已有前端上继承骨架并落地设计 |
 | `go-spec` | 把讨论沉淀为可升层、可切片的计划 |
 | `go-trail` | 沉思对话（不求解、不代做决定） |
+| `go-eval` | 跨宿主、跨模型的 skill 评估与消融验证 |

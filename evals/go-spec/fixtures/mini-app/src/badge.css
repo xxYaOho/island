@@ -1,0 +1,13 @@
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.status-badge--live {
+  background: #e6f7ed;
+  color: #137333;
+}

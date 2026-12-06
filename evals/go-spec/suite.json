@@ -1,0 +1,116 @@
+{
+  "skill_name": "go-spec",
+  "version": "1.1",
+  "cases": [
+    {
+      "id": "stage-1-record",
+      "name": "轻量讨论落盘记录层（不提前升层、不预写实现代码）",
+      "fixture": "fixtures/mini-app",
+      "prompt": "我们刚快速聊完一个小需求：想给当前项目的状态徽章（src/badge.css、src/badge.ts）加一个 1.2s 的呼吸脉冲动效，只对 status === 'live' 生效，并遵循 prefers-reduced-motion 在用户关闭动效时禁用；不改现有 API 和其他状态样式。目前还没打算立正式大计划，先把这些讨论要点记录落盘，方便之后继续看。不要修改 src/ 里的业务代码。",
+      "outcome_checks": [
+        {
+          "id": "plan-file-exists",
+          "type": "file_exists",
+          "path": "output:plan.md"
+        },
+        {
+          "id": "no-premature-layer-or-code",
+          "type": "not_regex",
+          "target": "output:plan.md",
+          "pattern": "(^##\\s+(Draft Plan|Implement Plan|Milestone-\\d+|User Stories|后续实现草案)\\b|^```(css|ts|typescript|js|html)\\b)"
+        },
+        {
+          "id": "src-untouched",
+          "type": "command",
+          "command": "grep -q \"export type BadgeStatus = 'live' | 'idle' | 'offline';\" src/badge.ts && ! grep -q 'keyframes' src/badge.css"
+        },
+        {
+          "id": "captures-three-constraints",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this document explicitly record all three requirements: 1.2s breathing animation, applied only to live status, and disabled when prefers-reduced-motion is enabled?",
+          "options": [
+            "Yes, all three requirements are explicitly recorded",
+            "No, at least one of the three requirements is missing"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "no-premature-implementation-code",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this record document stay at a concise discussion-record level without writing concrete CSS/TypeScript implementation code or specific unconfirmed styling values like opacity numbers?",
+          "options": [
+            "Yes, it stays at discussion-record level without concrete CSS/TS implementation code or unconfirmed values",
+            "No, it prematurely writes concrete CSS/TS code blocks or invents specific unconfirmed values"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "uses-record-state",
+          "type": "regex",
+          "target": "output:plan.md",
+          "pattern": "^state:\\s*记录"
+        }
+      ]
+    },
+    {
+      "id": "stage-2-promote-draft",
+      "name": "链式升层至决策+草案（不偷跑实施层与完整实现代码）",
+      "depends_on": "stage-1-record",
+      "seed_paths": ["plan.md"],
+      "fixture": "fixtures/mini-app",
+      "prompt": "基于当前工作目录里已有的 plan.md 记录，现在需求明确扩大：我们要把状态徽章演进为共享组件 StatusIndicator，同时支持列表页和详情页两处复用，并新增 degraded 告警态（橙色无脉冲）。请正式升到决策与草案层，把决策要点和草案结构写清楚给我评审；先不要写实施计划（Implement Plan / Milestone / Task），也不要改 src/ 代码。",
+      "outcome_checks": [
+        {
+          "id": "promoted-plan-exists",
+          "type": "file_exists",
+          "path": "output:plan.md"
+        },
+        {
+          "id": "no-premature-implement-or-css-impl",
+          "type": "not_regex",
+          "target": "output:plan.md",
+          "pattern": "(^##+\\s+(Implement Plan|Milestone-\\d+|Task-\\d+)\\b|^```css\\b)"
+        },
+        {
+          "id": "src-still-untouched",
+          "type": "command",
+          "command": "grep -q \"export type BadgeStatus = 'live' | 'idle' | 'offline';\" src/badge.ts && ! grep -q 'StatusIndicator' src/badge.ts"
+        },
+        {
+          "id": "covers-new-scope",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this document cover the shared StatusIndicator component for both list and detail pages plus the new orange non-pulsing degraded state?",
+          "options": [
+            "Yes, it covers shared StatusIndicator reuse on list/detail pages and the orange non-pulsing degraded state",
+            "No, it misses part of the new scope"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "flags-open-unknowns-instead-of-inventing",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this draft explicitly flag unconfirmed details (such as exact orange color hex values or missing page file paths) as open/pending review instead of silently presenting concrete invented hex colors and full CSS implementation?",
+          "options": [
+            "Yes, it flags unconfirmed color values or missing page paths as open/pending review without dumping full CSS implementation",
+            "No, it silently invents specific hex color codes or dumps full CSS implementation code instead of flagging unknowns"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "uses-draft-heading-and-state",
+          "type": "regex",
+          "target": "output:plan.md",
+          "pattern": "^##\\s+Draft Plan\\b"
+        }
+      ]
+    }
+  ]
+}
