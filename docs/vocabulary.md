@@ -13,7 +13,7 @@
 | 地标 | skill | 能力模块，路径 `skills/<id>/` |
 | 岛民 | agent / subagent | 可派遣角色 |
 | 说明书 | role spec（如 `agents/<role-id>.md`） | |
-| 招募 | create（agent / role） | 现目录 `skills/recruit`，命名是否改为 create-* 另议 |
+| 招募 | create（agent / role） | 已并入 `skills/yes-crew/references/role-schema.md` |
 | 小酒馆 / 组队 | team selection（待建 skill） | 项目侧选人；不改 role spec |
 | 图书馆 | wiki / knowledge skill（待建） | |
 | 规划台 | plan / spec skill（待建） | |

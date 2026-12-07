@@ -26,7 +26,7 @@ ln -s <本技能目录的绝对路径> ~/.agents/skills/<skill-id>
 ## 共同约束
 
 - 正式文案用语见 `docs/vocabulary.md`。对话可用俚语；本文与各 `SKILL.md` 用 `skill`、`agent` / `subagent`、`create`、`role spec` 等工程用语。
-- 创建或修订可派遣 agent role，走 `skills/recruit`（及其 `SCHEMA.md`）。不要在业务 skill 里另起一套 role 合同方言。存量 skill 内已有的 SCHEMA / agents 可暂留，迁入与收敛另议。
+- 创建或修订可派遣 agent role，走 `skills/yes-crew/references/role-schema.md`（顶层固定 `model: inherit`，以 `metadata.model`、`metadata.effort`、`metadata.capabilities` 声明跨宿主能力强度与最小权限）。不要在业务 skill 里另起一套 role 合同方言；存量 skill 内已有 agents 逐步收敛。
 - 项目侧选用角色，不改 role spec 正文。
 - 共享能力以本目录对应 skill 为真源，其它 skill 引用、不要再复制一份（例如知识库合同以 `yes-swiki` 为准，交接协议以 `yes-handoff` 为准）。
 - 不要把未就绪能力写成已可用承诺。
@@ -38,8 +38,7 @@ ln -s <本技能目录的绝对路径> ~/.agents/skills/<skill-id>
 | skill | 职责 |
 |---|---|
 | `island` | `/island` 入口与路由 |
-| `recruit` | 设计并落盘 agent role spec |
-| `yes-subagents` | 分派 subagent，维护主会话上下文 |
+| `yes-crew` | 强模型上的薄型班组治理、角色设计与跨宿主分派 |
 | `yes-swiki` | 项目内知识真源 |
 | `yes-handoff` | 将会话浓缩为可恢复的交接 |
 | `yes-designer` | 在已有前端上继承骨架并落地设计 |

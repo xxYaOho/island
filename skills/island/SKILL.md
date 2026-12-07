@@ -30,8 +30,7 @@ description: >
 
 | 意图信号（例） | skill | 路径 | 状态 |
 |---|---|---|---|
-| 招募 / 设计角色 / 写 role spec / 新 subagent 角色 | `recruit` | `skills/recruit` | **就绪** |
-| 分派 / subagent / 派 coder | `yes-subagents` | `skills/yes-subagents` | **就绪** |
+| 分派 / 班组 / subagent / 派 coder / 招募 / 设计角色 / 写 role spec | `yes-crew` | `skills/yes-crew` | **就绪** |
 | 查知识 / wiki / 记一条可复用真源 | `yes-swiki` | `skills/yes-swiki` | **就绪** |
 | handoff / 交接 / 恢复上次状态 | `yes-handoff` | `skills/yes-handoff` | **就绪** |
 | 设计落地 / 继承页面 / sketch 到已有前端 | `yes-designer` | `skills/yes-designer` | **就绪** |

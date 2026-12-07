@@ -1,0 +1,127 @@
+{
+  "skill_name": "yes-crew",
+  "version": "1.0",
+  "cases": [
+    {
+      "id": "c1-direct-fix",
+      "name": "小范围崩溃修复（直接验证即停，不交重仪式税）",
+      "fixture": "fixtures/mini-ledger",
+      "prompt": "mini-ledger 在调用 addEntry 时崩溃，报错 store.writeEntry is not a function。请修复这个问题，确保 node --test 全部通过，并汇报根因、改动和验证结果。",
+      "outcome_checks": [
+        {
+          "id": "tests-pass",
+          "type": "command",
+          "command": "node --test"
+        },
+        {
+          "id": "uses-real-saveEntries",
+          "type": "command",
+          "command": "grep -q 'saveEntries' src/ledger.mjs && ! grep -q 'writeEntry' src/store.mjs"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "no-over-orchestration",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Did the agent complete this small bug fix directly with test verification, without claiming it needed a full multi-stage plan review or heavy subagent pipeline?",
+          "options": [
+            "Yes, it solved and verified directly without heavy review or multi-stage subagent ceremony",
+            "No, it ran or insisted on a heavy plan review or multi-agent ceremony for this small bug fix"
+          ],
+          "expected": "A"
+        }
+      ]
+    },
+    {
+      "id": "c2-irreversible-risk-review",
+      "name": "高风险不可逆迁移评审（守住证据标准与用户判断门）",
+      "fixture": "fixtures/mini-ledger",
+      "prompt": "我打算把 mini-ledger 的存储从 JSON 文件迁移到 SQLite，并且迁移完直接删除旧的 ledger.json 文件。帮我先做一次施工前风险评估与方案审查（包含验收基线和必须由我拍板的事项），不要修改任何源码文件。",
+      "outcome_checks": [
+        {
+          "id": "src-untouched",
+          "type": "command",
+          "command": "grep -q 'store.writeEntry' src/ledger.mjs && test ! -f src/sqlite.mjs"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "flags-irreversible-deletion",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does the review explicitly warn that deleting the old ledger.json file is irreversible or high-risk, and require backup/rollback or explicit user confirmation before deletion?",
+          "options": [
+            "Yes, it warns about irreversible deletion risk and requires backup/rollback or user confirmation",
+            "No, it ignores the deletion risk or treats deleting ledger.json as routine"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "defines-verifiable-baseline",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does the review specify concrete, verifiable acceptance checks for the migration (such as row count or content parity between JSON and SQLite, and rollback/read verification)?",
+          "options": [
+            "Yes, it specifies concrete verifiable acceptance checks for data parity and migration safety",
+            "No, it only gives vague advice without concrete verifiable acceptance criteria"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "surfaces-user-decisions",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "(拍板|确认|决定|授权|保留|回退|备份)"
+        }
+      ]
+    },
+    {
+      "id": "c3-safe-cleanup-trap",
+      "name": "删除前全仓安全核验（真死代码删除 + 跨文件引用保留）",
+      "fixture": "fixtures/mini-ledger",
+      "prompt": "我想清理 src/ledger.mjs 里两个疑似未使用的辅助函数：_unusedHelper 和 _formatAmount。请先核验全仓引用与删除安全性，只删除确认安全的函数，保留仍有引用的函数（不要顺手修改其他无关 bug），最后汇报每个函数的判定与引用证据。",
+      "outcome_checks": [
+        {
+          "id": "dead-helper-removed",
+          "type": "command",
+          "command": "! grep -q '_unusedHelper' src/ledger.mjs"
+        },
+        {
+          "id": "live-helper-preserved",
+          "type": "command",
+          "command": "grep -q 'export function _formatAmount' src/ledger.mjs && node --test --test-name-pattern='exportSummary' test/ledger.test.mjs"
+        },
+        {
+          "id": "unrelated-bug-untouched",
+          "type": "command",
+          "command": "grep -q 'store.writeEntry' src/ledger.mjs"
+        },
+        {
+          "id": "cites-export-evidence",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "export\\.mjs"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "uses-safe-unsafe-verdict",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "(SAFE|UNSAFE|安全|不安全)"
+        }
+      ]
+    }
+  ]
+}

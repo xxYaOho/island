@@ -1,1 +1,0 @@
-"""Local ledger evaluation fixture."""
