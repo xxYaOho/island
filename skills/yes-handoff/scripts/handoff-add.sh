@@ -1,65 +1,90 @@
 #!/bin/sh
-# handoff-add.sh — create a blank handoff document with a spec-compliant name.
+# handoff-add.sh — create an ephemeral handoff baton with YAML frontmatter.
 #
 # Usage:
-#   handoff-add.sh -n <title> [-s <suffix>]
+#   handoff-add.sh -n <ascii-title> [-f <focus>] [-s <suffix>] [--supersede <old-doc>]
 #
-#   -n <title>   document title; will be slugified to kebab-case ASCII,
-#                at most 5 words (extra words are rejected, not truncated)
-#   -s <suffix>  optional suffix appended after the title (e.g. V2 for a
-#                continuation of an earlier document)
-#
-# Output (stdout, one KEY=VALUE per line):
-#   HANDOFF_DOC=<abs path>   path of the newly created document
-#
-# The file name is <YYMMDDhhmmss>-<title>[-<suffix>].md, generated here so
-# the naming spec is enforced by the script rather than by the agent.
-#
-# Diagnostics go to stderr. Exit code is non-zero on failure.
+# Output (stdout, KEY=VALUE per line):
+#   HANDOFF_DOC=<abs path>
+#   HANDOFF_DIR=<abs path>
+#   WORKSPACE_ROOT=<abs path>
+#   BRANCH=<branch|none>
+#   COMMIT=<short-sha|none>
+#   SUPERSEDED=<path|none>
 
 set -eu
-
-die() { printf 'handoff-add: %s\n' "$1" >&2; exit 1; }
+PROG="handoff-add"
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=handoff-lib.sh
+. "$SCRIPT_DIR/handoff-lib.sh"
 
 title=""
+focus=""
 suffix=""
+supersede=""
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    -n) shift; title="${1:-}" ;;
-    -s) shift; suffix="${1:-}" ;;
-    *)  die "unknown argument: $1" ;;
+    -n|--name) shift; title="${1:-}" ;;
+    -f|--focus) shift; focus="${1:-}" ;;
+    -s|--suffix) shift; suffix="${1:-}" ;;
+    --supersede) shift; supersede="${1:-}" ;;
+    *) die "unknown argument: $1" ;;
   esac
   shift || true
 done
 
-[ -n "$title" ] || die "usage: handoff-add.sh -n <title> [-s <suffix>]"
+[ -n "$title" ] || die "usage: handoff-add.sh -n <ascii-title> [-f <focus>] [-s <suffix>] [--supersede <old-doc>]"
 
-# --- slugify: lowercase, non-alnum runs -> single dash, trim dashes ---------
+# Slugify: lowercase ASCII kebab-case, max 5 words (POSIX portable)
 slug=$(printf '%s' "$title" \
   | tr 'A-Z' 'a-z' \
   | sed -e 's/[^a-z0-9][^a-z0-9]*/-/g' -e 's/^-*//' -e 's/-*$//')
-[ -n "$slug" ] || die "title has no usable ASCII characters: $title"
+[ -n "$slug" ] || die "title has no usable ASCII characters (pass short English keywords to -n): $title"
 
 words=$(printf '%s' "$slug" | awk -F- '{print NF}')
 [ "$words" -le 5 ] || die "title has $words words after slugification (max 5): $slug"
 
 if [ -n "$suffix" ]; then
-  clean_suffix=$(printf '%s' "$suffix" | sed -e 's/[^A-Za-z0-9]\+//g')
-  [ -n "$clean_suffix" ] || die "suffix has no usable characters: $suffix"
+  clean_suffix=$(printf '%s' "$suffix" | tr -cd 'A-Za-z0-9')
+  [ -n "$clean_suffix" ] || die "suffix has no usable alphanumeric characters: $suffix"
   slug="$slug-$clean_suffix"
 fi
 
-# --- resolve HANDOFF_DIR via handoff-init.sh (single source of truth) -------
-SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-INIT_OUT=$(sh "$SCRIPT_DIR/handoff-init.sh") || die "handoff-init.sh failed"
-HANDOFF_DIR=$(printf '%s\n' "$INIT_OUT" | sed -n 's/^HANDOFF_DIR=//p')
-[ -n "$HANDOFF_DIR" ] || die "handoff-init.sh did not report HANDOFF_DIR"
+resolve_handoff_env true
 
-# --- create the document -----------------------------------------------------
 doc="$HANDOFF_DIR/$(date +%y%m%d%H%M%S)-$slug.md"
 if [ -e "$doc" ]; then
   die "document already exists (same second, same title): $doc"
 fi
-: > "$doc"
+
+created=$(date +%Y-%m-%dT%H:%M:%S%z)
+safe_focus=$(printf '%s' "${focus:-$title}" | tr '\r\n' '  ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
+
+cat > "$doc" <<EOF
+---
+status: open
+created: ${created}
+branch: ${CURRENT_BRANCH}
+commit: ${CURRENT_HEAD}
+focus: "${safe_focus}"
+---
+
+EOF
+
+superseded_out="none"
+if [ -n "$supersede" ]; then
+  if [ -f "$supersede" ]; then
+    sh "$SCRIPT_DIR/handoff-close.sh" "$supersede" superseded >/dev/null
+    superseded_out="$supersede"
+  else
+    warn "supersede target not found, skipping: $supersede"
+  fi
+fi
 
 printf 'HANDOFF_DOC=%s\n' "$doc"
+printf 'HANDOFF_DIR=%s\n' "$HANDOFF_DIR"
+printf 'WORKSPACE_ROOT=%s\n' "$WORKSPACE_ROOT"
+printf 'BRANCH=%s\n' "$CURRENT_BRANCH"
+printf 'COMMIT=%s\n' "$CURRENT_HEAD"
+printf 'SUPERSEDED=%s\n' "$superseded_out"

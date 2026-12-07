@@ -40,7 +40,7 @@ ln -s <本技能目录的绝对路径> ~/.agents/skills/<skill-id>
 | `island` | `/island` 入口与路由 |
 | `yes-crew` | 强模型上的薄型班组治理、角色设计与跨宿主分派 |
 | `yes-swiki` | 项目内知识真源 |
-| `yes-handoff` | 将会话浓缩为可恢复的交接 |
+| `yes-handoff` | 将未完结会话浓缩为一次性、防过时的跨会话交接 |
 | `yes-designer` | 在已有前端上继承骨架并落地设计 |
 | `go-spec` | 把讨论与快速决策沉淀为可升层、可校验 Wave 并行编排与切片的计划 |
 | `go-trail` | 沉思对话（不求解、不代做决定） |
