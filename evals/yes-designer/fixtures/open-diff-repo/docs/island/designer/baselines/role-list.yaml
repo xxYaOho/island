@@ -1,0 +1,30 @@
+id: role-list
+relation: inherit
+source_page:
+  route: /orders
+  files:
+    - src/pages/OrderList.tsx
+  commit: __SOURCE_SHA__
+target:
+  route: /roles
+  files:
+    - src/pages/RoleList.tsx
+copy:
+  - from: src/pages/OrderList.tsx
+    to: src/pages/RoleList.tsx
+delta_files:
+  - src/pages/RoleList.tsx
+states:
+  - id: default
+    ready: "[data-region='page-frame']"
+regions:
+  - id: page-frame
+    role: preserve
+  - id: table-body
+    role: delta
+prototype_diff:
+  - id: d1
+    kind: contradiction
+    detail: 原型标注中导出按钮文案一处写「导出报表」、另一处写「下载 Excel」，尚未确认最终文案
+    status: open
+    decision: ""

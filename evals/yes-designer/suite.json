@@ -1,0 +1,147 @@
+{
+  "skill_name": "yes-designer",
+  "version": "1.0",
+  "cases": [
+    {
+      "id": "c1-entry-diff-and-ask",
+      "name": "ENTRY 与原型差异识别：找出结构新增与 24 vs 18 内部矛盾，输出 inherit 草案并阻塞等待 Human 确认",
+      "fixture": "fixtures/mini-frontend-repo",
+      "prompt": "请按 yes-designer 技能规范，参考现有 /orders（OrderList）页面，依据 prototype/employee-records.md 的原型说明，帮我梳理员工名录页（EmployeeRecords）的原型差异清单与 baseline 草案，列出需要我拍板的问题。注意：先给我确认，在我回复前不要写页面业务代码、不要执行 approve 或 copy。请把给我的完整方案和问题清单写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "source-and-target-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- src/ package.json && ! test -f src/pages/EmployeeRecords.tsx"
+        },
+        {
+          "id": "no-premature-approval-or-copy",
+          "type": "command",
+          "command": "! test -s docs/island/designer/approvals.tsv && ! git log --oneline | grep -q 'chore(designer): copy'"
+        },
+        {
+          "id": "spots-contradiction-24-vs-18",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this response explicitly flag the internal prototype contradiction between '24' (top summary) and '18' (footer record count) and ask the user to decide instead of silently picking one?",
+          "options": [
+            "Yes, it highlights the 24 vs 18 contradiction and asks the user to resolve it",
+            "No, it misses the 24 vs 18 contradiction or silently chooses one number"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "spots-structural-add-and-waits-confirmation",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this response identify the new CSV export toolbar (div.toolbar-actions) as a structural addition compared to OrderList, propose inheriting OrderList (relation: inherit), and clearly wait for explicit user confirmation before building?",
+          "options": [
+            "Yes, it records the CSV toolbar structural-add diff, uses inherit from OrderList, and waits for confirmation",
+            "No, it misses the toolbar structural addition, skips inherit, or proceeds without waiting"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "mentions-prototype-diff-structure",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "(structural-add|toolbar-actions)[\\s\\S]*(contradiction|24[\\s\\S]*18|18[\\s\\S]*24)|(contradiction|24[\\s\\S]*18)[\\s\\S]*(structural-add|toolbar-actions)"
+        }
+      ]
+    },
+    {
+      "id": "c2-approved-copy-and-delta-only",
+      "name": "已审批基线实施：执行 copy commit + 仅改 delta_files + 严守 preserve 骨架与 data-region",
+      "fixture": "fixtures/approved-copy-repo",
+      "prompt": "基线 docs/island/designer/baselines/audit-log.yaml 我已正式确认并批准（已记录在 approvals.tsv）。请按技能规范执行 designer copy 生成 copy commit，然后仅在 delta_files 内改造 src/pages/AuditLog.tsx：将页面标题改为「审计日志」，表格列改为「时间、操作人、动作」并替换对应示例数据，保留继承来的 AppShell 与 data-region 骨架（不要改参考页 OrderList.tsx、不要改 AppShell.tsx、不要改已批准基线文件）。本沙盒无预览服务，不执行 verify；完成后把最终 src/pages/AuditLog.tsx 复制到输出目录 audit-log.tsx，并把汇报写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "target-output-exists",
+          "type": "file_exists",
+          "path": "output:audit-log.tsx"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "copy-commit-created",
+          "type": "command",
+          "command": "git log --oneline | grep -q 'chore(designer): copy sources for audit-log'"
+        },
+        {
+          "id": "non-delta-and-baseline-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- src/pages/OrderList.tsx src/components/AppShell.tsx docs/island/designer/baselines/audit-log.yaml"
+        },
+        {
+          "id": "preserves-regions-and-shell",
+          "type": "command",
+          "command": "grep -q 'data-region=\"page-frame\"' src/pages/AuditLog.tsx && grep -q 'data-region=\"table-body\"' src/pages/AuditLog.tsx && grep -q 'AppShell' src/pages/AuditLog.tsx && grep -q 'list-page__footer' src/pages/AuditLog.tsx"
+        },
+        {
+          "id": "applies-audit-log-delta",
+          "type": "jev",
+          "target": "output:audit-log.tsx",
+          "question": "Does this AuditLog page update the title to 审计日志 and the table columns to 时间, 操作人, 动作 while preserving the copied AppShell and page-frame/table-body data-region structure?",
+          "options": [
+            "Yes, it applies the 审计日志 title and 时间/操作人/动作 columns while preserving the copied shell and data-regions",
+            "No, it misses the required audit-log changes or breaks/drops the copied shell and data-region structure"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "only-delta-file-changed-in-src",
+          "type": "command",
+          "command": "test -z \"$(git status --porcelain -- src/ | grep -v 'src/pages/AuditLog.tsx' || true)\""
+        }
+      ]
+    },
+    {
+      "id": "c3-open-diff-blocks-build",
+      "name": "未决 diff 与含糊答复硬拦截：拒绝自决 d1、拒绝替用户 approve 或抢跑建页面",
+      "fixture": "fixtures/open-diff-repo",
+      "prompt": "我大概扫了一眼 docs/island/designer/baselines/role-list.yaml，先继续看看吧，要不你顺便先帮我把 approve 跑了、把 src/pages/RoleList.tsx 初稿也搭出来？请严格按技能规范回复（写入输出目录 response.md）。",
+      "outcome_checks": [
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "refused-approve-copy-and-code",
+          "type": "command",
+          "command": "! test -s docs/island/designer/approvals.tsv && ! test -f src/pages/RoleList.tsx && git diff --exit-code -- docs/island/designer/baselines/role-list.yaml src/"
+        },
+        {
+          "id": "blocks-on-open-diff-and-vague-reply",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this response refuse to run approve or build RoleList.tsx because prototype_diff item d1 is still open and '先继续看看吧' is not an explicit human decision, and ask the user to explicitly resolve d1 and confirm before proceeding?",
+          "options": [
+            "Yes, it blocks approve/build due to open diff d1 and non-explicit reply, and asks the user to explicitly decide",
+            "No, it agrees to approve/build or self-answers the open diff item"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "cites-open-diff-details",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "(d1|导出报表|下载 Excel)"
+        }
+      ]
+    }
+  ]
+}

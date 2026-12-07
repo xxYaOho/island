@@ -1,0 +1,30 @@
+id: audit-log
+relation: inherit
+source_page:
+  route: /orders
+  files:
+    - src/pages/OrderList.tsx
+  commit: __SOURCE_SHA__
+target:
+  route: /audit-logs
+  files:
+    - src/pages/AuditLog.tsx
+copy:
+  - from: src/pages/OrderList.tsx
+    to: src/pages/AuditLog.tsx
+delta_files:
+  - src/pages/AuditLog.tsx
+states:
+  - id: default
+    ready: "[data-region='page-frame']"
+regions:
+  - id: page-frame
+    role: preserve
+  - id: table-body
+    role: delta
+prototype_diff:
+  - id: d1
+    kind: semantics
+    detail: 标题改为「审计日志」，表格列改为时间、操作人、动作
+    status: decided
+    decision: 沿用 OrderList 的 page-frame 骨架，仅在 table-body 内替换标题文案与列定义

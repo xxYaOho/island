@@ -1,0 +1,8 @@
+{
+  "name": "mini-admin-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5173"
+  }
+}
