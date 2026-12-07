@@ -34,7 +34,7 @@ description: >
 | 查知识 / wiki / 记一条可复用真源 | `yes-swiki` | `skills/yes-swiki` | **就绪** |
 | handoff / 交接 / 恢复上次状态 | `yes-handoff` | `skills/yes-handoff` | **就绪** |
 | 设计落地 / 继承页面 / sketch 到已有前端 | `yes-designer` | `skills/yes-designer` | **就绪** |
-| 规划 / 切片计划 / spec / 开一条可执行计划 | `go-spec` | `skills/go-spec` | **就绪** |
+| 规划 / 圆桌决策 / 切片计划 / spec / 开一条可执行计划 | `go-spec` | `skills/go-spec` | **就绪** |
 | 慢慢聊 / 沉思对话 / trail / fireside | `go-trail` | `skills/go-trail` | **就绪** |
 | 评估 skill / 跑 eval / 消融验证 / 测触发 | `go-eval` | `skills/go-eval` | **就绪** |
 | 组队 / 酒馆 / 这个项目要谁 / 选人派工 | team selection | （待建） | 未就绪 |

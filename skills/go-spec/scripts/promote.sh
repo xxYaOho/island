@@ -1,8 +1,8 @@
 #!/bin/bash
 # promote.sh — 向已有计划追加下一层骨架（只追加、不覆盖正文）
 # 用法: promote.sh <plan.md> draft|implement
-# draft     → 补决策常用节（若缺）+ Draft Plan；state → 草案
-# implement → 追加 Implement Plan + Milestone-1 样板；state → 已对齐
+# draft     → 追加 ## Draft Plan；frontmatter state → 草案
+# implement → 追加 ## Implement Plan + ## Milestone-1 样板；frontmatter state → 已对齐
 # 幂等：目标层已存在则拒绝。
 set -euo pipefail
 
@@ -15,24 +15,42 @@ fi
 [ -f "$plan" ] || { echo "promote.sh: 文件不存在: $plan" >&2; exit 66; }
 
 scripts="$(cd "$(dirname "$0")" && pwd)"
+tmp_state=""
+cleanup() {
+  if [ -n "$tmp_state" ]; then
+    rm -f "$tmp_state"
+  fi
+}
+trap cleanup EXIT
 
 set_state() {
   local s="$1"
-  if grep -qE '^state:' "$plan"; then
-    # portable-ish in-place: rewrite via temp
-    local tmp
-    tmp="$(mktemp)"
-    sed -E "s|^state:.*|state: ${s}|" "$plan" > "$tmp"
-    mv "$tmp" "$plan"
+  tmp_state="$(mktemp)"
+  local updated
+  updated="$(awk -v newstate="$s" '
+    NR == 1 && /^---[[:space:]]*$/ { in_fm = 1; print; next }
+    in_fm && /^---[[:space:]]*$/ { in_fm = 0; print; next }
+    in_fm && !done && /^state:[[:space:]]*/ {
+      print "state: " newstate
+      done = 1
+      next
+    }
+    { print }
+    END { if (done) print "UPDATED" > "/dev/stderr" }
+  ' "$plan" 2>&1 > "$tmp_state")"
+  if [ "$updated" = "UPDATED" ]; then
+    mv "$tmp_state" "$plan"
+    tmp_state=""
   else
-    echo "promote.sh: 警告：未找到 frontmatter state 字段，跳过状态更新" >&2
+    rm -f "$tmp_state"
+    tmp_state=""
+    echo "promote.sh: 警告：未在 YAML frontmatter 内找到 state 字段，跳过状态更新" >&2
   fi
 }
 
 append_fragment() {
   local frag="$1"
   [ -f "$frag" ] || { echo "promote.sh: 层片段缺失: $frag" >&2; exit 66; }
-  # ensure trailing newline before append
   if [ -s "$plan" ] && [ "$(tail -c 1 "$plan" | wc -l)" -eq 0 ]; then
     printf '\n' >> "$plan"
   fi
@@ -45,43 +63,10 @@ case "$layer" in
       echo "promote.sh: 拒绝：已存在 ## Draft Plan，不重复追加: $plan" >&2
       exit 73
     fi
-    # Append decision sections that are missing (by heading), then Draft Plan block from fragment.
-    # Fragment includes User Stories … Out of Scope + Draft Plan; skip headings already present.
-    frag="$scripts/layers/draft.md"
-    [ -f "$frag" ] || { echo "promote.sh: 层片段缺失: $frag" >&2; exit 66; }
-    tmp_out="$(mktemp)"
-    awk -v planfile="$plan" '
-      BEGIN {
-        while ((getline line < planfile) > 0) {
-          if (line ~ /^## /) {
-            t=line; sub(/^##[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
-            have[t]=1
-          }
-        }
-        close(planfile)
-        skip=0
-      }
-      /^## / {
-        t=$0; sub(/^##[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
-        if (t in have) { skip=1; next }
-        skip=0
-        print
-        next
-      }
-      { if (!skip) print }
-    ' "$frag" > "$tmp_out"
-    if [ ! -s "$tmp_out" ]; then
-      echo "promote.sh: 拒绝：决策节均已存在且无法追加 Draft（异常）: $plan" >&2
-      rm -f "$tmp_out"
-      exit 73
-    fi
-    if [ -s "$plan" ] && [ "$(tail -c 1 "$plan" | wc -l)" -eq 0 ]; then
-      printf '\n' >> "$plan"
-    fi
-    cat "$tmp_out" >> "$plan"
-    rm -f "$tmp_out"
+    append_fragment "$scripts/layers/draft.md"
     set_state "草案"
     echo "promote.sh: 已升层 draft → ${plan}（state: 草案）"
+    echo "promote.sh: 如伴随扩围或新拍板，请在上方 Round-Table 节原地补齐对应决策。"
     ;;
   implement)
     if grep -qE '^## Implement Plan[[:space:]]*$' "$plan"; then

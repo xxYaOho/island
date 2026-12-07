@@ -1,6 +1,6 @@
 ---
 date: YYYY-MM-DD
-state: 记录
+state: 讨论
 dispatch: ~
 ---
 

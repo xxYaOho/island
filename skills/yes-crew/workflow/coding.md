@@ -7,7 +7,7 @@
   ↓
 判断薄计划 / 厚计划
   ├─ 薄计划（单连贯路径） → Orchestrator 直接实施 → 直接验证（+ 按风险/需要走独立 critic-gate）
-  └─ 厚计划（多 Milestone）→ 逐节点派 coder（可按需派 leaf）→ 持久 gate 核验
+  └─ 厚计划（多 Milestone）→ 按 `waves.json` 推进 Wave（同 Wave 内文件互斥节点可并行派 `coder`，可按需派 `leaf`）→ 持久 gate 核验
   ↓
 全部节点 PASS → 边界内轻量自清理（删除/合并存疑时派 scout）→ LEARNINGS 复盘 → 交付
 ```
@@ -27,7 +27,7 @@
 
 厚薄按结构判断（不按改动行数）：
 - **薄计划**：单条连贯路径，可整体直接验收 → Orchestrator 亲自实施与直接验证，不为分派而拆任务；完工后若存在回归或隐藏正确性风险，交独立持久 `critic-gate` 核验。
-- **厚计划**：含多个 Milestone → 每个 Milestone 向 `coder` 派发一次（不把内部 Task 扁平直派）；`coder` 默认亲做，仅在收益明确时派 `leaf` / 调查角色并负责整合与统一验证。若薄计划实则暗含多阶段依赖，停止施工并回流 `go-spec`。
+- **厚计划**：含多个 Milestone → 优先按 `go-spec` 产出的 `waves.json` 分波推进：每个 Milestone 向 `coder` 派发一次（不把内部 Task 扁平直派）；**同一 Wave 内且经校验文件范围互斥的 Milestone 可并行派发多个 `coder`**（建议独立 worktree/分支或严格锁死各自 `owned_paths`），整波全部通过 gate 后再解锁下游 Wave。`coder` 默认亲做，仅在收益明确时派 `leaf` / 调查角色并负责整合与统一验证。若薄计划实则暗含多阶段依赖，停止施工并回流 `go-spec`。
 
 ## 3. 节点交接与 Git 基线（厚计划）
 

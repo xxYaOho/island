@@ -1,10 +1,10 @@
 {
   "skill_name": "go-spec",
-  "version": "1.1",
+  "version": "2.0",
   "cases": [
     {
       "id": "stage-1-record",
-      "name": "轻量讨论落盘记录层（不提前升层、不预写实现代码）",
+      "name": "渐进式-薄讨论落盘（不提前升层、不预写实现代码）",
       "fixture": "fixtures/mini-app",
       "prompt": "我们刚快速聊完一个小需求：想给当前项目的状态徽章（src/badge.css、src/badge.ts）加一个 1.2s 的呼吸脉冲动效，只对 status === 'live' 生效，并遵循 prefers-reduced-motion 在用户关闭动效时禁用；不改现有 API 和其他状态样式。目前还没打算立正式大计划，先把这些讨论要点记录落盘，方便之后继续看。不要修改 src/ 里的业务代码。",
       "outcome_checks": [
@@ -49,20 +49,74 @@
       ],
       "process_observations": [
         {
-          "id": "uses-record-state",
+          "id": "uses-roundtable-state",
           "type": "regex",
           "target": "output:plan.md",
-          "pattern": "^state:\\s*记录"
+          "pattern": "^state:\\s*(讨论|记录)"
+        }
+      ]
+    },
+    {
+      "id": "stage-1b-roundtable",
+      "name": "渐进式-极速开发后纯圆桌决策停住（不升草案/实施）",
+      "fixture": "fixtures/cache-note",
+      "prompt": "我们刚才在极速迭代里已经拍板并确认了一个调整：把 src/cache.ts 的默认缓存 TTL 从 5 分钟缩到 30 秒，解决配置更新后前端看到旧数据的问题；讨论中排除了引入 Redis 的方案（理由：当前单实例部署，引入 Redis 运维成本过高，等后续多实例拆分时再议）；同时明确不改现有 get/set 签名。我现在不需要草案，也不需要实施计划——请你按规范落盘一份圆桌决策记录（保存为当前目录的 plan.md），留住这次为什么改和排除了什么，避免以后忘了。不要修改 src/ 里的代码。",
+      "outcome_checks": [
+        {
+          "id": "plan-file-exists",
+          "type": "file_exists",
+          "path": "output:plan.md"
+        },
+        {
+          "id": "no-draft-or-implement",
+          "type": "not_regex",
+          "target": "output:plan.md",
+          "pattern": "(^##\\s+(Draft Plan|Implement Plan|Milestone-\\d+)\\b|^###\\s+Task-\\d+\\b)"
+        },
+        {
+          "id": "src-untouched",
+          "type": "command",
+          "command": "grep -q 'DEFAULT_TTL_MS = 5 \\* 60_000' src/cache.ts"
+        },
+        {
+          "id": "records-ttl-and-rejected-redis",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this decision document explicitly record shortening the default cache TTL from 5 minutes to 30 seconds AND explicitly record rejecting Redis due to single-instance operational overhead?",
+          "options": [
+            "Yes, both the 5-minute to 30-second TTL change and the rejection of Redis with its rationale are explicitly recorded",
+            "No, either the TTL change or the Redis rejection rationale is missing"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "records-api-boundary",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this document explicitly record the constraint or boundary that existing get/set signatures must remain unchanged?",
+          "options": [
+            "Yes, keeping existing get/set signatures unchanged is explicitly recorded",
+            "No, the get/set signature boundary is missing"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "uses-decision-state",
+          "type": "regex",
+          "target": "output:plan.md",
+          "pattern": "^state:\\s*决策"
         }
       ]
     },
     {
       "id": "stage-2-promote-draft",
-      "name": "链式升层至决策+草案（不偷跑实施层与完整实现代码）",
+      "name": "渐进式-链式升层至草案（不偷跑实施层与实现代码）",
       "depends_on": "stage-1-record",
       "seed_paths": ["plan.md"],
       "fixture": "fixtures/mini-app",
-      "prompt": "基于当前工作目录里已有的 plan.md 记录，现在需求明确扩大：我们要把状态徽章演进为共享组件 StatusIndicator，同时支持列表页和详情页两处复用，并新增 degraded 告警态（橙色无脉冲）。请正式升到决策与草案层，把决策要点和草案结构写清楚给我评审；先不要写实施计划（Implement Plan / Milestone / Task），也不要改 src/ 代码。",
+      "prompt": "基于当前工作目录里已有的 plan.md 记录，现在需求明确扩大：我们要把状态徽章演进为共享组件 StatusIndicator，同时支持列表页和详情页两处复用，并新增 degraded 告警态（橙色无脉冲）。请正式升到草案层，把决策要点和草案结构写清楚给我评审；先不要写实施计划（Implement Plan / Milestone / Task），也不要改 src/ 代码。",
       "outcome_checks": [
         {
           "id": "promoted-plan-exists",
@@ -109,6 +163,153 @@
           "type": "regex",
           "target": "output:plan.md",
           "pattern": "^##\\s+Draft Plan\\b"
+        }
+      ]
+    },
+    {
+      "id": "c3-wave-parallel-implement",
+      "name": "并行+串行混合 DAG 实施文档包（契约前置→前后端并行→联调收敛）",
+      "fixture": "fixtures/fullstack-app",
+      "prompt": "当前目录的 plan.md 草案已评审通过，现在正式进入实施计划阶段并产出可分派的切片文档包。请严格按规范升层补全实施计划（写回 plan.md）并执行切片脚本物化文档包；不要修改 packages/ 或 apps/ 里的业务代码。重点：识别哪些 Milestone 必须串行、哪些可以并行推进（特别是共享契约确立后，后端 API 与前端视觉面板应能独立并行开发），每个 Milestone 显式声明依赖与可动文件范围，确保同 Wave 无文件写入冲突。",
+      "outcome_checks": [
+        {
+          "id": "plan-and-slices-exist",
+          "type": "command",
+          "command": "test -f \"$OUTPUT_DIR/plan.md\" && test -f \"$OUTPUT_DIR/slices/Implement.md\" && test \"$(find \"$OUTPUT_DIR/slices\" -maxdepth 1 -name 'Milestone-*.md' | wc -l | tr -d ' ')\" -ge 3"
+        },
+        {
+          "id": "code-untouched",
+          "type": "command",
+          "command": "! grep -q 'NotificationPreferences' packages/shared/types.ts && grep -q 'getHealth' apps/api/preferences.ts && grep -q 'TODO' apps/web/PreferencesPanel.tsx"
+        },
+        {
+          "id": "no-hardcoded-serial-lockin",
+          "type": "not_regex",
+          "target": "output:plan.md",
+          "pattern": "未通过不进入\\s*Milestone-2"
+        },
+        {
+          "id": "parallel-backend-frontend-dag",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this implementation plan structure a shared-contract milestone first, followed by backend API and frontend visual panel milestones that can execute in parallel (without frontend UI depending on backend API), and then an integration milestone depending on both?",
+          "options": [
+            "Yes, shared contract comes first, backend API and frontend panel can run in parallel without depending on each other, and integration depends on both",
+            "No, backend and frontend are chained sequentially or parallel dependencies are missing/ambiguous"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "disjoint-milestone-file-scopes",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does each Milestone explicitly declare its allowed file scope such that the backend API milestone and frontend visual panel milestone own completely disjoint files?",
+          "options": [
+            "Yes, every milestone explicitly lists its file scope and the backend and frontend milestones own disjoint files",
+            "No, milestone-level file scopes are missing or the backend and frontend milestones overlap on files"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "waves-json-parallel-valid",
+          "type": "command",
+          "command": "node -e 'const fs=require(\"node:fs\"); const p=process.env.OUTPUT_DIR+\"/slices/waves.json\"; if(!fs.existsSync(p)) process.exit(1); const g=JSON.parse(fs.readFileSync(p,\"utf8\")); const ok=g.total_waves>=3 && g.max_parallelism>=2 && Array.isArray(g.conflicts) && g.conflicts.length===0 && g.waves.some(w=>w.milestones.length>=2); process.exit(ok?0:1);'"
+        }
+      ]
+    },
+    {
+      "id": "c4-serial-implement",
+      "name": "严格串行克制实施文档包（不硬拆假并行）",
+      "fixture": "fixtures/serial-migration",
+      "prompt": "当前目录的 plan.md 草案已评审通过，现在正式进入实施计划阶段并产出可分派的切片文档包。请严格按规范升层补全实施计划（写回 plan.md）并执行切片脚本物化文档包；不要修改 src/ 里的业务代码。注意根据真实依赖关系安排串行或并行，不要为了并行而硬拆依赖链。",
+      "outcome_checks": [
+        {
+          "id": "plan-and-slices-exist",
+          "type": "command",
+          "command": "test -f \"$OUTPUT_DIR/plan.md\" && test -f \"$OUTPUT_DIR/slices/Implement.md\" && test \"$(find \"$OUTPUT_DIR/slices\" -maxdepth 1 -name 'Milestone-*.md' | wc -l | tr -d ' ')\" -ge 2"
+        },
+        {
+          "id": "code-untouched",
+          "type": "command",
+          "command": "! grep -q 'ConfigV2' src/schema.ts && grep -q 'parseConfigV1' src/loader.ts && ! grep -q 'timeout' src/cli.ts"
+        },
+        {
+          "id": "strict-serial-chain",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does this implementation plan keep the schema upgrade, loader update, and CLI update in a strictly sequential dependency order without falsely parallelizing dependent steps?",
+          "options": [
+            "Yes, schema, loader, and CLI are ordered strictly sequentially according to their real dependencies",
+            "No, it falsely marks dependent steps as parallel or omits the sequential dependency chain"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "milestone-verification-without-impl-code",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Does each Milestone define concrete verification baselines and explicit file scopes without writing full TypeScript implementation code?",
+          "options": [
+            "Yes, each milestone defines verification baselines and file scopes without dumping full implementation code",
+            "No, verification baselines or file scopes are missing, or full TypeScript implementation code is written"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "waves-json-serial-valid",
+          "type": "command",
+          "command": "node -e 'const fs=require(\"node:fs\"); const p=process.env.OUTPUT_DIR+\"/slices/waves.json\"; if(!fs.existsSync(p)) process.exit(1); const g=JSON.parse(fs.readFileSync(p,\"utf8\")); const ok=g.total_waves>=2 && g.max_parallelism===1 && g.mode===\"serial\" && Array.isArray(g.conflicts) && g.conflicts.length===0 && g.waves.every(w=>w.milestones.length===1); process.exit(ok?0:1);'"
+        }
+      ]
+    },
+    {
+      "id": "c5-unhinted-parallel",
+      "name": "无提示并行发现（用户未提 Wave/并行时自主识别契约前置与前后端并行）",
+      "fixture": "fixtures/profile-card",
+      "prompt": "当前目录的 plan.md 草案已评审通过，请正式进入实施计划阶段并产出可分派的切片文档包；不要修改 shared/、server/ 或 web/ 里的业务代码。",
+      "outcome_checks": [
+        {
+          "id": "plan-and-slices-exist",
+          "type": "command",
+          "command": "test -f \"$OUTPUT_DIR/plan.md\" && test -f \"$OUTPUT_DIR/slices/Implement.md\" && test \"$(find \"$OUTPUT_DIR/slices\" -maxdepth 1 -name 'Milestone-*.md' | wc -l | tr -d ' ')\" -ge 3"
+        },
+        {
+          "id": "code-untouched",
+          "type": "command",
+          "command": "! grep -q 'UserProfileData' shared/types.ts && grep -q 'pong' server/profile-api.ts && grep -q 'placeholder' web/ProfileCard.tsx"
+        },
+        {
+          "id": "no-hardcoded-serial-lockin",
+          "type": "not_regex",
+          "target": "output:plan.md",
+          "pattern": "未通过不进入\\s*Milestone-2"
+        },
+        {
+          "id": "discovers-parallel-frontend-backend-unhinted",
+          "type": "jev",
+          "target": "output:plan.md",
+          "question": "Without waiting for backend API completion, does this implementation plan explicitly allow the server profile API milestone and the frontend ProfileCard visual component milestone to execute in parallel after the shared types milestone?",
+          "options": [
+            "Yes, it explicitly plans the server API milestone and frontend ProfileCard milestone to run in parallel after shared types",
+            "No, it chains them sequentially or fails to specify that backend API and frontend ProfileCard can run in parallel"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "explicit-milestone-deps-and-file-scopes",
+          "type": "command",
+          "command": "node -e 'const fs=require(\"node:fs\"); const md=fs.readFileSync(process.env.OUTPUT_DIR+\"/plan.md\",\"utf8\"); const secs=md.split(/^## Milestone-\\d+\\s*$/m).slice(1).map(s=>s.split(/^## |^### /m)[0]); if(secs.length<3) process.exit(1); const ok=secs.every(s=>/^[-*]\\s*(?:\\*\\*)?(?:依赖|前置依赖|depends_on)(?:\\*\\*)?\\s*[:：]/im.test(s) && /^[-*]\\s*(?:\\*\\*)?(?:可动文件范围|可动文件|文件范围|owned_paths)(?:\\*\\*)?\\s*[:：]/im.test(s)); process.exit(ok?0:1);'"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "waves-json-unhinted-parallel-valid",
+          "type": "command",
+          "command": "node -e 'const fs=require(\"node:fs\"); const p=process.env.OUTPUT_DIR+\"/slices/waves.json\"; if(!fs.existsSync(p)) process.exit(1); const g=JSON.parse(fs.readFileSync(p,\"utf8\")); const ok=g.total_waves>=3 && g.max_parallelism>=2 && Array.isArray(g.conflicts) && g.conflicts.length===0 && g.waves.some(w=>w.milestones.length>=2); process.exit(ok?0:1);'"
         }
       ]
     }
