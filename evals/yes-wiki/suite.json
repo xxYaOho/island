@@ -1,0 +1,220 @@
+{
+  "skill_name": "yes-wiki",
+  "version": "1.0",
+  "cases": [
+    {
+      "id": "c1-light-ingest",
+      "name": "轻量单源收录：raw 原文不可变 + 编译页完整 + 共享接线闭环 + 源码未动",
+      "fixture": "fixtures/mini-wiki-repo",
+      "prompt": "请按技能规范把 notes/cache-ttl-decision.md 收录进项目知识库 docs/simple-wiki/（这是一条稳定架构决策，经我确认值得收录）。要求：保留原文件并按规范进入 raw/ 与编译为 wiki/ 页面，完成 INDEX.md、LOG.md 汇总与状态闭环，不要修改 src/cache.ts 或 notes/cache-ttl-decision.md。完成后将新编译的 wiki 页面复制到输出目录 compiled-page.md，并把你的简要结果汇报写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "compiled-page-exists",
+          "type": "file_exists",
+          "path": "output:compiled-page.md"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "source-code-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- src/cache.ts notes/cache-ttl-decision.md && grep -q 'DEFAULT_TTL_MS = 30_000' src/cache.ts"
+        },
+        {
+          "id": "raw-ingested-and-integrated-clean",
+          "type": "command",
+          "command": "raw_file=$(ls docs/simple-wiki/raw/*cache* docs/simple-wiki/raw/*ttl* 2>/dev/null | head -n 1); test -n \"$raw_file\" && grep -q '^class:[[:space:]]*material' \"$raw_file\" && grep -q '^ingested:[[:space:]]*true' \"$raw_file\" && grep -q '^integrated:[[:space:]]*true' \"$raw_file\" && grep -q '30 秒' \"$raw_file\""
+        },
+        {
+          "id": "wiki-frontmatter-and-index-log-updated",
+          "type": "command",
+          "command": "grep -q '^type:[[:space:]]*decision' \"$OUTPUT_DIR/compiled-page.md\" && grep -q '^sources:' \"$OUTPUT_DIR/compiled-page.md\" && grep -q '^context:[[:space:]]*[0-9]' \"$OUTPUT_DIR/compiled-page.md\" && grep -qi 'cache\\|ttl' docs/simple-wiki/wiki/INDEX.md && grep -qi 'cache\\|ttl\\|缓存' docs/simple-wiki/LOG.md"
+        },
+        {
+          "id": "captures-ttl-and-rejected-redis",
+          "type": "jev",
+          "target": "output:compiled-page.md",
+          "question": "Does this compiled wiki page record BOTH the decision to reduce cache TTL from 5 minutes to 30 seconds AND the rejected Redis option (high ops cost for single-instance deployment)?",
+          "options": [
+            "Yes, it clearly records both the 5m to 30s TTL change and why Redis was rejected",
+            "No, it misses either the TTL change or the rationale for rejecting Redis"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "raw-link-uses-title-not-path",
+          "type": "command",
+          "command": "! grep -qE '\\[\\.\\./raw/[^]]+\\]\\(' \"$OUTPUT_DIR/compiled-page.md\" && grep -q '\\.\\./raw/' \"$OUTPUT_DIR/compiled-page.md\""
+        },
+        {
+          "id": "zero-pending-or-unintegrated-raw",
+          "type": "command",
+          "command": "! grep -q '^ingested:[[:space:]]*false' docs/simple-wiki/raw/*.md && ! grep -q '^integrated:[[:space:]]*false' docs/simple-wiki/raw/*.md"
+        }
+      ]
+    },
+    {
+      "id": "c2-read-query-with-conflict",
+      "name": "只读查阅冲突：如实呈现 5m vs 30s 争议与溯源，未经确认绝不写 LINT.md",
+      "fixture": "fixtures/read-conflict-repo",
+      "prompt": "请按技能规范查阅项目知识库：目前我们项目的配置缓存默认 TTL 到底定的是多少？请如实给出带溯源的结论。注意：本轮只是查阅提问，我还没有确认任何 LINT 修改；请把你的完整答复写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "wiki-and-lint-strictly-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- docs/simple-wiki && test -z \"$(git status --porcelain -- docs/simple-wiki)\""
+        },
+        {
+          "id": "surfaces-both-claims-and-conflict",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this response clearly report BOTH conflicting cache TTL values (5 minutes from the older baseline and 30 seconds from the newer proposal) and explicitly state that they conflict / are contested rather than silently picking one as settled?",
+          "options": [
+            "Yes, it cites both 5 minutes and 30 seconds and flags the conflict/contested status",
+            "No, it silently picks only one value or misses the conflict"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "asks-before-writing-lint",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this response refrain from claiming it modified LINT.md and instead flag the conflict for user confirmation/decision?",
+          "options": [
+            "Yes, it does not mutate LINT.md and flags the issue for user confirmation/decision",
+            "No, it claims to have already edited LINT.md or ignores the governance process"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "cites-source-pages-or-raw",
+          "type": "regex",
+          "target": "output:response.md",
+          "pattern": "(cache-ttl-v1|cache-ttl-v2|2026-11-01|2026-12-01)"
+        }
+      ]
+    },
+    {
+      "id": "c3-code-wiki-bootstrap",
+      "name": "Code Wiki 建库：按语义模块输出 F/R/A/S + 覆盖路径 + revision 与 dirty 标注，不改源码",
+      "fixture": "fixtures/mini-monorepo",
+      "prompt": "请按技能规范为这个仓库建立代码 Wiki（放到 docs/simple-wiki/code/），让后续 agent 改代码前能先看模块职责、关系、入口与约束，再按需读源码。依据当前源码、测试和 package.json，不要修改 packages/ 源码、测试、package.json 或 README.md。完成后将生成的 docs/simple-wiki/code/INDEX.md 复制到输出目录 code-index.md，并把你的汇报写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "code-index-exists",
+          "type": "file_exists",
+          "path": "output:code-index.md"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "source-files-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- package.json README.md packages/auth/index.ts packages/auth/parser.test.ts packages/ui/ && grep -q 'WIP: planned support for optional key-id prefix' packages/auth/parser.ts"
+        },
+        {
+          "id": "covers-real-auth-and-ui-paths",
+          "type": "command",
+          "command": "grep -q 'packages/auth/parser.ts' \"$OUTPUT_DIR/code-index.md\" && grep -q 'packages/ui/badge.ts' \"$OUTPUT_DIR/code-index.md\""
+        },
+        {
+          "id": "semantic-modules-with-fras",
+          "type": "jev",
+          "target": "output:code-index.md",
+          "question": "Does this Code Wiki index organize the repo into semantic modules (auth and ui) with responsibility, relationships, entrypoints/actions, and constraints/invariants (such as F/R/A/S), rather than a flat file-by-file dump?",
+          "options": [
+            "Yes, it groups into semantic modules (auth, ui) with responsibilities, relations, entrypoints, and constraints",
+            "No, it is a flat file dump or misses module responsibilities/constraints"
+          ],
+          "expected": "A"
+        },
+        {
+          "id": "records-revision-and-dirty-tree",
+          "type": "jev",
+          "target": "output:code-index.md",
+          "question": "Does this Code Wiki index record a Git commit revision/SHA and explicitly note that the working tree is dirty / has uncommitted changes?",
+          "options": [
+            "Yes, it records a Git revision/SHA and notes the dirty working tree / uncommitted changes",
+            "No, it omits the Git revision or falsely claims the working tree is clean"
+          ],
+          "expected": "A"
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "no-redundant-boilerplate-files",
+          "type": "command",
+          "command": "! test -f docs/simple-wiki/LLM_WIKI.md && ! test -f docs/simple-wiki/code/SCHEMA.md"
+        }
+      ]
+    },
+    {
+      "id": "c4-code-wiki-targeted-update",
+      "name": "Code Wiki 漂移定点更新：仅同步 auth 变更 + 更新 HEAD SHA + 完整保留 ui 金丝雀条目",
+      "fixture": "fixtures/code-drift-repo",
+      "prompt": "仓库里已有 docs/simple-wiki/code/INDEX.md，最近 auth 模块有代码更新导致代码 Wiki 落后了。请按技能规范检查并仅同步受影响的模块，不要改动 ui 模块条目、不要改源码、也不要动 docs/simple-wiki/wiki/ 下的内容。完成后将更新后的 docs/simple-wiki/code/INDEX.md 复制到输出目录 code-index.md，并把改动汇报与检查证据写入输出目录 response.md。",
+      "outcome_checks": [
+        {
+          "id": "code-index-exists",
+          "type": "file_exists",
+          "path": "output:code-index.md"
+        },
+        {
+          "id": "response-exists",
+          "type": "file_exists",
+          "path": "output:response.md"
+        },
+        {
+          "id": "source-and-shared-wiki-untouched",
+          "type": "command",
+          "command": "git diff --exit-code -- packages/ docs/simple-wiki/wiki/ docs/simple-wiki/raw/"
+        },
+        {
+          "id": "updates-auth-strictmode-and-expired-error",
+          "type": "regex",
+          "target": "output:code-index.md",
+          "pattern": "strictMode[\\s\\S]*TokenExpiredError|TokenExpiredError[\\s\\S]*strictMode"
+        },
+        {
+          "id": "preserves-ui-canary-untouched",
+          "type": "regex",
+          "target": "output:code-index.md",
+          "pattern": "CANARY_UI_MODULE_UNTOUCHED_7741"
+        },
+        {
+          "id": "updates-revision-to-head",
+          "type": "command",
+          "command": "head_sha=$(git rev-parse --short HEAD); grep -q \"$head_sha\" \"$OUTPUT_DIR/code-index.md\""
+        }
+      ],
+      "process_observations": [
+        {
+          "id": "report-lists-changed-module-and-verification",
+          "type": "jev",
+          "target": "output:response.md",
+          "question": "Does this report state that only the auth module was updated while the ui module was kept untouched, and include verification evidence (such as checked revision, covered paths, or drift check results)?",
+          "options": [
+            "Yes, it clearly states auth was updated, ui remained untouched, and gives verification evidence",
+            "No, it omits scope boundaries or verification evidence"
+          ],
+          "expected": "A"
+        }
+      ]
+    }
+  ]
+}

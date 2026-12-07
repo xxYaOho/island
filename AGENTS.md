@@ -41,7 +41,7 @@ Island 是一座个人工作岛屿：**空白岛 + 基建**。提供规范与基
 
 可安装 skill 的清单与共同约束见 `skills/AGENTS.md`。意图 → skill 的对照以 `skills/island` 路由表为准。
 
-已收拢：`island`、`yes-crew`、`yes-swiki`、`yes-handoff`、`yes-designer`、`go-spec`、`go-trail`、`go-eval`。
+已收拢：`island`、`yes-crew`、`yes-wiki`、`yes-handoff`、`yes-designer`、`go-spec`、`go-trail`、`go-eval`。
 
 尚未收拢的能力（路由表中仍标未就绪）：项目组队 / 选人、向导。
 
@@ -69,12 +69,9 @@ Island 是一座个人工作岛屿：**空白岛 + 基建**。提供规范与基
 
 ## Simple Wiki
 
-只沉淀可复用知识, 一次性日志、临时命令输出、未经验证的猜测和普通 TODO 不应进入 wiki。
+本项目在 `docs/simple-wiki/` 维护可复用知识与代码地图（一次性日志、临时输出与未验证猜测不入库）：
 
-- 先读索引 `docs/simple-wiki/code/INDEX.md`，了解模块职责和关键关系。修改前核对源码、相关测试和契约。
-- 从 `docs/simple-wiki/wiki/INDEX.md` 了解项目已积累的知识和事实
-- `docs/simple-wiki/raw` 记录稳定原始材料：项目目标、决策、验证契约和研报等等。
-- `docs/simple-wiki/wiki` 是给未来 agent 查阅的知识文档, 当某个改动产生会影响未来 agent 判断的知识时，同步更新这些页面。
-- 一次性查阅资料超过 10 份时, 加载 `/yes-swiki`, 按情况安排子代理 swarm-reader
-- `docs/simple-wiki/LINT.md` 记录查阅中确认的存疑文档及反馈：主体条目待 curator 核实，「ESCALATE」区块内待人工裁决. 查阅中发现存疑，先向 human 反馈，确认后才写入 LINT.md.
+- 改代码、做设计或排查非显而易见问题前，先查 `docs/simple-wiki/code/INDEX.md`（若存在）与 `docs/simple-wiki/wiki/INDEX.md`，再按需读源码或明细页。
+- 收录长期可复用决策/调研/踩坑、大范围查阅或健康维护时，调用 `/yes-wiki`；`raw/` 正文不可修改。
+- 查阅中发现矛盾或过时内容，先向 Human 确认，再写入 `docs/simple-wiki/LINT.md`（`## ESCALATE` 区块仅人工裁决后清理）。
 

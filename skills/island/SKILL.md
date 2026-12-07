@@ -31,7 +31,7 @@ description: >
 | 意图信号（例） | skill | 路径 | 状态 |
 |---|---|---|---|
 | 分派 / 班组 / subagent / 派 coder / 招募 / 设计角色 / 写 role spec | `yes-crew` | `skills/yes-crew` | **就绪** |
-| 查知识 / wiki / 记一条可复用真源 | `yes-swiki` | `skills/yes-swiki` | **就绪** |
+| 查知识 / wiki / 代码地图 / 记一条可复用真源 | `yes-wiki` | `skills/yes-wiki` | **就绪** |
 | handoff / 交接 / 恢复上次状态 | `yes-handoff` | `skills/yes-handoff` | **就绪** |
 | 设计落地 / 继承页面 / sketch 到已有前端 | `yes-designer` | `skills/yes-designer` | **就绪** |
 | 规划 / 圆桌决策 / 切片计划 / spec / 开一条可执行计划 | `go-spec` | `skills/go-spec` | **就绪** |
