@@ -32,6 +32,7 @@ ln -s <本技能目录的绝对路径> ~/.agents/skills/<skill-id>
 - 不要把未就绪能力写成已可用承诺。
 - 不要把 skill 放到本目录以外。
 - 不要把个人昵称写进目录名或 skill id。
+- 可执行脚本规范：`scripts/` 下的入口脚本须具备可执行权限（`chmod +x`）与可移植 shebang（`#!/usr/bin/env bash`、`#!/usr/bin/env node` 或 POSIX `#!/bin/sh`）；`SKILL.md` 与文档一律直接调用脚本路径，避免以 `bash` / `node` 包装调用而导致宿主权限检查退化为拦截通用解释器。
 - 维持精简与防腐：单个 `SKILL.md` 原则上不超过 120 行（按阶段或分支拆至 `references/`），禁止把单一项目的一次性判例法直接写死进通用 skill；新增或修订后须经 `skills/go-eval/scripts/lint-skill.mjs` 检查通过（`0 errors, 0 warns`）。
 
 ## 清单

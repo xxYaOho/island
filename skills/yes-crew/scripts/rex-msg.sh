@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # rex-msg.sh — Rex 中 agent 之间的消息：生成带地址的消息文件、送达、等待结果
 # 地址只由本脚本从 Rex 读取并校验；agent 只写正文，不手抄 ID，不按标签跨 window 找 pane。
 # 用法:

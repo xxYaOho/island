@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # create.sh — 生成 Round-Table 层计划骨架（state: 讨论）
 # 用法: create.sh <slug> [out-dir]
 # 目录优先级: 第 2 参数 > 环境变量 GO_SPEC_PLAN_DIR > <repo-root>/docs/island/plans

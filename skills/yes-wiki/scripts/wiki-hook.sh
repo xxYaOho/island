@@ -2,7 +2,7 @@
 # scripts/wiki-hook.sh — 可选 SessionStart Wiki 雷达 hook（零外部依赖，支持 Claude Code & Codex CLI）
 #
 # 用法:
-#   bash wiki-hook.sh radar [--event SessionStart]
+#   scripts/wiki-hook.sh radar [--event SessionStart]
 # 行为:
 #   - 当前工作区无 docs/simple-wiki/（或无 wiki/INDEX.md 与 code/INDEX.md）时静默 exit 0
 #   - 存在时输出 <= 1.5 KB 的 JSON hookSpecificOutput.additionalContext，提示先查索引再行动

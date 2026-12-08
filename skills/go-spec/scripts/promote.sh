@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # promote.sh — 向已有计划追加下一层骨架（只追加、不覆盖正文）
 # 用法: promote.sh <plan.md> draft|implement
 # draft     → 追加 ## Draft Plan；frontmatter state → 草案

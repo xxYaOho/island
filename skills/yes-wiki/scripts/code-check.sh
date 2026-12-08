@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/code-check.sh — Code Wiki 机械漂移与体积检查（Tier 1 / Tier 2 兼容）
 #
-# 用法: bash code-check.sh [--detail]
+# 用法: scripts/code-check.sh [--detail]
 # 输出: KEY=VALUE 摘要（exit 0 = 检查完成，非零 = 参数或运行故障）。
 # 阈值优先级: 环境变量 (WIKI_CODE_INDEX_LIMIT / WIKI_CODE_SUBPAGE_LIMIT) > config.md > 默认 (16k / 8k)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/doctor.sh — simple-wiki 馆藏与 Code Wiki 健康状态上报 (v1.0.0)
 #
-# 用法: bash doctor.sh [--detail [ingest|maintain|all]]
+# 用法: scripts/doctor.sh [--detail [ingest|maintain|all]]
 # 输出: 头条层 KEY=VALUE; --detail 追加名单层 KEY: value。诊断告警走 stderr。
 # v1.0.0 变更:
 #   - 通用 SCHEMA 内置于技能，不再要求目标仓库存在 SCHEMA.md / LLM_WIKI.md

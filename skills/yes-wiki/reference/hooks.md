@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash <SKILL_DIR>/scripts/wiki-hook.sh radar --event SessionStart",
+            "command": "<SKILL_DIR>/scripts/wiki-hook.sh radar --event SessionStart",
             "timeout": 5
           }
         ]
@@ -50,7 +50,7 @@ Codex CLI 原生支持同构 `hooks.json` 与 `hookSpecificOutput.additionalCont
         "hooks": [
           {
             "type": "command",
-            "command": "bash <SKILL_DIR>/scripts/wiki-hook.sh radar --event SessionStart",
+            "command": "<SKILL_DIR>/scripts/wiki-hook.sh radar --event SessionStart",
             "timeout": 5
           }
         ]
@@ -64,4 +64,4 @@ Codex CLI 原生支持同构 `hooks.json` 与 `hookSpecificOutput.additionalCont
 
 ## 3. 其他宿主参考（Kimi Code / Antigravity / DeepSeek Harness）
 
-- 暂不消费 `.claude/settings.json` / `.codex/hooks.json` 的宿主，依靠项目根 `AGENTS.md` 的 4 行 `## Simple Wiki` 行动触发规则即可生效；也可在日常任务启动前手动执行 `bash <SKILL_DIR>/scripts/code-check.sh` 快速摸底漂移。
+- 暂不消费 `.claude/settings.json` / `.codex/hooks.json` 的宿主，依靠项目根 `AGENTS.md` 的 4 行 `## Simple Wiki` 行动触发规则即可生效；也可在日常任务启动前手动执行 `<SKILL_DIR>/scripts/code-check.sh` 快速摸底漂移。

@@ -145,6 +145,16 @@ function main() {
         }
       }
 
+      const wrapperRe = /(?<![`\w/-])(?:bash|sh|node)[ \t]+[^\s`"'|;&]*scripts\/[^\s`"'|;&]+\.(?:sh|mjs)\b/;
+      if (wrapperRe.test(content)) {
+        add(
+          'WARN',
+          'WRAPPER_SCRIPT_INVOCATION',
+          e.full,
+          'Invoke executable scripts directly instead of wrapping with bash/sh/node (avoids broad interpreter permission prompts)'
+        );
+      }
+
       if (/^(subagents|agents)\//.test(rel) && e.name !== 'SCHEMA.md') {
         const fm = parseFrontmatter(content);
         if (fm) {
@@ -166,19 +176,33 @@ function main() {
       }
     }
 
-    if (!e.isDir && e.name.endsWith('.sh')) {
+    if (!e.isDir && (e.name.endsWith('.sh') || e.name.endsWith('.mjs'))) {
       const content = fs.readFileSync(e.full, 'utf8');
-      const shell = /^#!.*bash/.test(content) ? 'bash' : 'sh';
-      const chk = spawnSync(shell, ['-n', e.full], { encoding: 'utf8' });
-      if (chk.status !== 0) {
-        add('ERROR', 'SHELL_SYNTAX', e.full, `${shell} -n failed: ${(chk.stderr || '').trim()}`);
-      }
-      const lines = content.split(/\r?\n/);
-      lines.forEach((ln, idx) => {
-        if (/\bsed\b/.test(ln) && !/\bsed\s+-[a-zA-Z]*[Er]/.test(ln) && /\\\+/.test(ln)) {
-          add('ERROR', 'BSD_SED_PLUS', e.full, `Line ${idx + 1}: GNU sed "\\+" fails on macOS BSD sed`);
+      const firstLine = content.split(/\r?\n/, 1)[0] || '';
+      const isSourcedLib = /-lib\.sh$/.test(e.name);
+      if (rel.startsWith('scripts/') && !isSourcedLib) {
+        if (!firstLine.startsWith('#!')) {
+          add('WARN', 'MISSING_SHEBANG', e.full, 'Executable script missing shebang');
+        } else if (/^#!\/bin\/bash\b/.test(firstLine)) {
+          add('WARN', 'NONPORTABLE_SHEBANG', e.full, 'Use "#!/usr/bin/env bash" instead of hardcoded "#!/bin/bash"');
         }
-      });
+        if ((fs.statSync(e.full).mode & 0o111) === 0) {
+          add('WARN', 'SCRIPT_NOT_EXECUTABLE', e.full, 'Script under scripts/ is missing executable permission (chmod +x)');
+        }
+      }
+      if (e.name.endsWith('.sh')) {
+        const shell = /^#!.*bash/.test(content) ? 'bash' : 'sh';
+        const chk = spawnSync(shell, ['-n', e.full], { encoding: 'utf8' });
+        if (chk.status !== 0) {
+          add('ERROR', 'SHELL_SYNTAX', e.full, `${shell} -n failed: ${(chk.stderr || '').trim()}`);
+        }
+        const lines = content.split(/\r?\n/);
+        lines.forEach((ln, idx) => {
+          if (/\bsed\b/.test(ln) && !/\bsed\s+-[a-zA-Z]*[Er]/.test(ln) && /\\\+/.test(ln)) {
+            add('ERROR', 'BSD_SED_PLUS', e.full, `Line ${idx + 1}: GNU sed "\\+" fails on macOS BSD sed`);
+          }
+        });
+      }
     }
   }
 

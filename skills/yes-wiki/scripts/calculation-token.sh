@@ -2,7 +2,7 @@
 # scripts/calculation-token.sh — 粗略估算单个 wiki 页的 token 数
 #
 # 用法:
-#   bash scripts/calculation-token.sh <file>
+#   scripts/calculation-token.sh <file>
 #
 # 输出:
 #   tokens=<n>     估算 token 数
@@ -17,7 +17,7 @@ set -euo pipefail
 
 FILE="${1:-}"
 if [[ -z "$FILE" || ! -f "$FILE" ]]; then
-  echo "用法: bash $(basename "$0") <file>" >&2
+  echo "用法: $(basename "$0") <file>" >&2
   exit 1
 fi
 

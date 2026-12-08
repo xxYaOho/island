@@ -32,7 +32,7 @@ metadata:
 跑任何模型前先检查结构、体积、链接、目录污染与硬编码：
 
 ```bash
-node <skill>/scripts/lint-skill.mjs <target-skill-dir>
+<skill>/scripts/lint-skill.mjs <target-skill-dir>
 ```
 
 出现 `ERROR` 先修再跑任务；`WARN`（如超行数预算）记入简报。
@@ -42,7 +42,7 @@ node <skill>/scripts/lint-skill.mjs <target-skill-dir>
 选择模式并准备运行目录（支持复用已有基线，避免重跑 `without_skill` 或 `old_skill`）：
 
 ```bash
-node <skill>/scripts/prepare-run.mjs \
+<skill>/scripts/prepare-run.mjs \
   --suite evals/<skill-id>/suite.json \
   --out .tmp/evals/<run-id> \
   --arms with_skill,without_skill \
@@ -63,7 +63,7 @@ node <skill>/scripts/prepare-run.mjs \
 ### 3. 分级评判（L3）
 
 ```bash
-node <skill>/scripts/grade.mjs --run-dir .tmp/evals/<run-id> \
+<skill>/scripts/grade.mjs --run-dir .tmp/evals/<run-id> \
   [--jev-url http://100.66.149.21:1234] \
   [--jev-model jev-style-qwen3.5-2b-decision-mlx] \
   [--min-confidence 0.75] [--swap-check]
@@ -77,7 +77,7 @@ node <skill>/scripts/grade.mjs --run-dir .tmp/evals/<run-id> \
 ### 4. 简报与报告
 
 ```bash
-node <skill>/scripts/report.mjs --run-dir .tmp/evals/<run-id> \
+<skill>/scripts/report.mjs --run-dir .tmp/evals/<run-id> \
   --baseline <without_skill|old_skill> --candidate with_skill
 ```
 

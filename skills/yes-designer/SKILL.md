@@ -62,10 +62,10 @@ metadata:
 需 Node ≥ 22；`init` 自动检查 `yaml`（可加 `--skip-install`），`verify` 首次需 `playwright` 与 Chromium（`pnpm exec playwright install chromium`，缓存目录不可写时设 `PLAYWRIGHT_BROWSERS_PATH`）。在目标项目根目录执行：
 
 ```bash
-node <skill>/scripts/designer.mjs init [--skip-install]
-node <skill>/scripts/designer.mjs check --baseline <path>
-node <skill>/scripts/designer.mjs approve --baseline <path> [--note <text>]
-node <skill>/scripts/designer.mjs copy --baseline <path> [--force]
-node <skill>/scripts/designer.mjs verify --baseline <path> --url <url> [--headed]
-node <skill>/scripts/designer.mjs status
+<skill>/scripts/designer.mjs init [--skip-install]
+<skill>/scripts/designer.mjs check --baseline <path>
+<skill>/scripts/designer.mjs approve --baseline <path> [--note <text>]
+<skill>/scripts/designer.mjs copy --baseline <path> [--force]
+<skill>/scripts/designer.mjs verify --baseline <path> --url <url> [--headed]
+<skill>/scripts/designer.mjs status
 ```

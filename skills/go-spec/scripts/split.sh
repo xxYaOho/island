@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # split.sh — 将计划真源物化为切片，并对含 Milestone 的计划执行 Wave DAG 与文件冲突机械校验
 # 用法: split.sh <plan.md>   →   <root>/.tmp/plans-<name>/
 # 识别规则（结构化层切换，自定义 Round-Table 节名不会误落入 Implement.md）：

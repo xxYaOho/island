@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/context-stats.sh — 阅读清单预算器 (v1.0.0)
 #
-# 用法: bash context-stats.sh <page.md> [...] | --topic <主题名>
+# 用法: scripts/context-stats.sh <page.md> [...] | --topic <主题名>
 # 输出: WIKI_ROOT / READ_PAGES / READ_CONTEXT (k, ceil) / SWARM_ADVISE (token 总和 >= SWARM_LIMIT*1000)
 # 阈值优先级: WIKI_SWARM_LIMIT env > docs/simple-wiki/config.md swarm_limit > 默认 64k
 

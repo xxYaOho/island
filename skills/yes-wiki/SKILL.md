@@ -35,7 +35,7 @@ docs/simple-wiki/
 
 doctor 只报告机器可解析事实，不派遣、不迁移也不修改文件。使用其返回的 `WIKI_ROOT` 与 `SKILL_SCRIPTS_DIR`；其他告警不得劫持已选目标。外部只读项目仅允许 `READ` 或只读诊断，禁止初始化或写入。
 
-`NEED_INIT=true` 且项目可写时，运行 `init.sh`（仅建最小骨架与合并 4 行 `AGENTS.md`）后复跑 doctor。若老项目存在缺失 `integrated:` 字段的 `raw/` 或需提取旧版 `SCHEMA.md` 本地补充，按需运行 `bash "$SKILL_SCRIPTS_DIR/migrate.sh" "$WIKI_ROOT"`；旧版遗留的 `SCHEMA.md` / `LLM_WIKI.md` 仅作只读信息上报，不阻塞任何写入。
+`NEED_INIT=true` 且项目可写时，运行 `init.sh`（仅建最小骨架与合并 4 行 `AGENTS.md`）后复跑 doctor。若老项目存在缺失 `integrated:` 字段的 `raw/` 或需提取旧版 `SCHEMA.md` 本地补充，按需运行 `"$SKILL_SCRIPTS_DIR/migrate.sh" "$WIKI_ROOT"`；旧版遗留的 `SCHEMA.md` / `LLM_WIKI.md` 仅作只读信息上报，不阻塞任何写入。
 
 ## INGEST
 
@@ -60,7 +60,7 @@ doctor 只报告机器可解析事实，不派遣、不迁移也不修改文件�
 
 Git 仓库默认支持 `docs/simple-wiki/code/`，按 [code-SCHEMA](reference/code-SCHEMA.md) 组织语义模块（`F/R/A/S` + 真实 `覆盖路径` + Git `revision` / `working-tree` 新鲜度快照），绝不逐文件罗列，也不修改源码或共享 `wiki/`。
 
-- **漂移与膨胀检查**：运行 `bash "$SKILL_SCRIPTS_DIR/code-check.sh" --detail`，核对 `CODE_STALE_COMMITS`、`CODE_MISSING_PATHS`、`CODE_CHANGED_MODULES` 与 `CODE_INDEX_OVERSIZED`。
+- **漂移与膨胀检查**：运行 `"$SKILL_SCRIPTS_DIR/code-check.sh" --detail`，核对 `CODE_STALE_COMMITS`、`CODE_MISSING_PATHS`、`CODE_CHANGED_MODULES` 与 `CODE_INDEX_OVERSIZED`。
 - **分级容量控制**：默认单文件 `code/INDEX.md`（Tier 1，≤ 16k）；仅当 `CODE_INDEX_OVERSIZED=true` 且用户/编排器显式安排拆分时，按最大顶层 `## <group>` 拆出 `code/<group>.md`（Tier 2，单页 ≤ 8k，主索引保留 3 行摘要），绝不劫持日常定点更新。
 - **执行分流**：单模块定点同步或轻量建库（≤ 3 个顶层包/模块）由主代理直接核对源码、更新 `code/INDEX.md` 并跑 `code-check.sh --detail` 复验；中大型仓库建库（≥ 4 个顶层包/模块）、跨多模块重构或 Tier 2 拆分派 [code-administrator](agents/code-administrator.md) 执行。
 
