@@ -6,7 +6,7 @@
 
 1. 保持已通过评审的 Round-Table 与 Draft 文本冻结，不改写冻结内容。
 2. 运行 `scripts/promote.sh <plan.md> implement`（追加 `## Implement Plan` 与 `## Milestone-1` 样板，frontmatter `state` → `已对齐`）。
-3. 探查仓库测试运行器与构建现状（标注 `repo 事实`），按下方 DAG 与自足契约编写实施总览与全部 Milestone。
+3. 探查仓库测试运行器、构建与既有静态门禁（lint / typecheck / 规则脚本，标注 `repo 事实`），按下方 DAG 与自足契约编写实施总览与全部 Milestone。
 4. 运行 `scripts/split.sh <plan.md>` 物化切片并执行 `scripts/plan-graph.mjs` 机械校验；若有报错，修主文档再重跑直至退出码为 `0`。
 
 ## 2. Wave / DAG 编排原则（并行发现 + 串行克制）
@@ -23,7 +23,7 @@
 
 ### `## Implement Plan`（实施总览）
 
-简述推进拓扑（如 `Wave 1 (M1) → Wave 2 (M2 ∥ M3) → Wave 3 (M4)` 或全串行 `M1 → M2 → M3`）、验证主题地图、工作区测试命令约定与提交纪律。文件结构已住 Draft，此处只引用不复制。
+简述推进拓扑（如 `Wave 1 (M1) → Wave 2 (M2 ∥ M3) → Wave 3 (M4)` 或全串行 `M1 → M2 → M3`）、验证主题地图、工作区验证与机械门禁约定（测试、类型检查、lint 与拟新增的静态规则命令）及提交纪律。若计划引入新的硬性反模式约束，将其作为前置或同步的机械规则任务纳入 Milestone，不留作 Task 文字提醒。文件结构已住 Draft，此处只引用不复制。
 
 ### `## Milestone-<n>`（验证主题与并行边界）
 
@@ -44,6 +44,7 @@
 **字段铁律**：
 - **`依赖`**：只列直接前置 Milestone 编号，无前置写 `无`，多前置用逗号分隔（如 `Milestone-2, Milestone-3`）。**禁止**在依赖行写「不依赖 Milestone-3」类否定说明（说明可放实施总览或闸门注记）。
 - **`可动文件范围`**：列出本 Milestone 独占修改/新增的文件路径（或目录前缀 `apps/api/`）。**同一 Wave 内任意两个 Milestone 的路径集合必须完全不相交**；若存在交集，`split.sh` 会直接报错拦截——应把共享部分前移到前置 Wave，或加依赖边改为串行。
+- **`核验基线`**：给出可复现的验证命令与通过口径；除功能测试外，同步纳入相关的类型检查、lint 或静态规则门禁命令。
 - **闸门注记**：每个 Milestone 末使用通用 Wave 闸门语（`Milestone-<n> 闸门：按上方验证主题与基线核验；同 Wave 内全部 Milestone 通过后解锁下游依赖节点。`），**禁止**写死 `未通过不进入 Milestone-2` 这种阻断并行的线性句式。
 
 ### `### Task-<n>`（Milestone 内原子单元）
