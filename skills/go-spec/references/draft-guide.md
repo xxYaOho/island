@@ -5,7 +5,7 @@
 ## 1. 操作顺序
 
 1. 先运行 `scripts/promote.sh <plan.md> draft`（追加 `## Draft Plan` 骨架，并将 frontmatter `state` 更新为 `草案`）。
-2. **原地检视上方 Round-Table 节**：若本次升层伴随着需求扩围或新拍板，先在上方对应节（`Problem Statement` / `Solution` / `Decisions` / `Constraints` / `Out of Scope` / `User Stories` / `Testing Decisions`）原地补齐结论与取代说明；无受益人维度时不编造 `User Stories`。
+2. **原地检视上方 Round-Table 节**：若本次升层伴随着需求扩围或新拍板，先在上方对应节（`Problem Statement` / `Solution` / `User Stories` / `Decisions` / `Constraints` / `Out of Scope` / `Testing Decisions`）原地补齐结论与取代说明；确认 `## User Stories` 已覆盖核心使用路径与关键异常体验（仅纯内部重构且无外部可感知行为变化时方可省略）。
 3. 填写 `## Draft Plan`，完成后即停并交 Human 评审。
 
 ## 2. Draft Plan 字段（文件与契约级，不预支实现）
@@ -21,7 +21,7 @@
 ## 3. 自检与交付
 
 落盘前核对：
-- **单向承接**：Round-Table 每条核心结论在 Draft 有结构承接？未覆盖项已写入 `Out of Scope`？
+- **单向承接**：每条 `User Story` 与 Round-Table 核心结论在 Draft 均有结构承接？未覆盖项已显式写入 `Out of Scope`？
 - **归属洁净**：决策节不含具体代码；Draft 不含 Task/实现代码/未确认的编造数值？
 - **未知透明**：所有未确认参数与缺失文件均显式列在「风险与未决」？
 - **不改源码**：仅更新计划文档，不修改业务代码。

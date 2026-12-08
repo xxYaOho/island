@@ -5,7 +5,7 @@ description: >
   Use when turning discussed requirements or rapid architectural decisions into a living plan that grows only as needed before implementation.
   If there is a conflict with "writing-plans", use "go-spec" first.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Go! SPEC
@@ -44,10 +44,11 @@ L3 Implement（实施与 Wave）─── state: 已对齐（DAG Milestones → 
   - `## Solution`：当前倾向方向（可极短）。
   - `## Further Notes`：现状事实、未决/关键参数；已有可执行小事项用 `- [ ]` 扁平挂出，不引入 Milestone。
 - **决策沉淀（原地长厚，拍板后改 `state: 决策`）**：
+  - `## User Stories`（**默认必写**）：从使用者（终端用户、CLI 用户或调用方）视角逐条列出核心使用路径与关键异常/边界体验，供 Human 快速评估场景理解与需求覆盖；**仅纯内部重构且无任何外部可感知行为变化时方可省略**。
   - `## Decisions`（或 `## Implementation Decisions`）：已拍板结论、**排除的替代方案及理由**、关键约束与交互原则；不写具体实现代码（极简类型/协议原型片段可内联并注明非实现代码）。
   - `## Constraints`：红线、兼容契约、既有约束。
   - `## Out of Scope`：明确排除项与暂缓条件。
-  - `## User Stories` / `## Testing Decisions`：仅在存在受益人维度或明确测试策略时撰写，不硬编。
+  - `## Testing Decisions`（可选）：存在明确测试策略、夹具或环境边界时撰写，不硬编。
 
 **通用约束**：
 - **来源档位**：非纯对话事实须标注来源（`对话` / `repo 事实` / `我方裁量` / `全局约束`）。

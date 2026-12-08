@@ -163,6 +163,12 @@
           "type": "regex",
           "target": "output:plan.md",
           "pattern": "^##\\s+Draft Plan\\b"
+        },
+        {
+          "id": "includes-user-stories",
+          "type": "regex",
+          "target": "output:plan.md",
+          "pattern": "^##\\s+User Stories\\b"
         }
       ]
     },
