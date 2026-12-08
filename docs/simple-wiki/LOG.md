@@ -8,6 +8,7 @@
 > ~~~
 
 ## 2026-12-08
+- ingest | Island 方向 | 收录《高强度 Harness 权限配置范式与实践》，沉淀四类高强度权限配置流派、跨 Harness 对照及 Antigravity CLI 规则语法实测
 - ingest | Island 方向 | 收录《外部作者与工程范式参考》，沉淀 Matt Pocock、Lauren Tan、AOCI 与 pi-agent 的核心原则与取舍
 - ingest | Island 方向 | 收录《跨仓知识分层：三层重力井与延迟晋升》，确立 L0/L1/L2 延迟晋升原则及个人岛向公共底座的同构反哺
 
