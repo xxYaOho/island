@@ -10,7 +10,7 @@ metadata:
 
 # Yes! Handoff
 
-单一职责：**只做未完结任务的一次性跨会话接力棒**。不维护仓库根 `HANDOFF.md` 常驻看板；已完结交付的任务不需要 handoff（进展留在 `git`，长期结论沉淀进 `yes-swiki` 或 `go-spec`）。
+单一职责：**只做未完结任务的一次性跨会话接力棒**。不维护仓库根 `HANDOFF.md` 常驻看板；已完结交付的任务不需要 handoff（进展留在 `git`，长期结论沉淀进 `yes-wiki` 或 `go-spec`）。
 
 ## 1. 入口路由
 
