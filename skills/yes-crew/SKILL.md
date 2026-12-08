@@ -7,7 +7,7 @@ description: >
   verification, Rex multi-pane dispatch, or creating/updating role specs.
   Simple or sequential tasks stay with the main agent directly.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Yes! Crew
@@ -36,7 +36,7 @@ metadata:
 | 调查 | `researcher` | 跨仓映射与外部查证，返回带出处的精炼结论（只读） | `sonnet / high` |
 | 调查 | `debugger` | 最小复现与根因定位，只定因不修改（只读诊断） | `sonnet / high` |
 | 调查 | `scout` | 删除/迁移/改写/破坏性操作前的全仓安全前提审计（只读，可挂可选异质判决后端） | `sonnet / high` |
-| 调查 | `quality-auditor` | 存量仓库健康与技术债盘点，不绑定单次变更（只读诊断） | `opus / high` |
+| 调查 | `quality-auditor` | 存量仓库健康与交付变更集整体评估（含过度防御、接口简化与机械化机会，只读） | `opus / high` |
 | 监察 | `critic-strict` | 高风险方案、计划或结论的对抗性评审（只读，需判级锚） | `opus / high` |
 | 监察 | `critic-gate` | 已批准计划或直接任务的实现忠实度、契约与回归持久门禁（只读） | `sonnet / high` |
 
@@ -61,6 +61,6 @@ metadata:
 | 场景 | 按需读取 |
 |---|---|
 | 消费已批准计划并组织编程施工 | `workflow/coding.md` |
-| 存量仓库系统性治理（审计 → 决策 → 施工） | `workflow/entropy-reducer.md` |
+| 存量仓库周期性简化与系统性治理（薄简化 / 厚治理） | `workflow/entropy-reducer.md` |
 | Rex 终端多 pane 跨代理通信（仅在 Rex 环境使用） | `workflow/rex.md`（配套 `scripts/rex-msg.sh`） |
 | 创建或修订可复用角色说明书（吸收原 `recruit`） | `references/role-schema.md` |
