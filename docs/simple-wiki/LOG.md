@@ -7,6 +7,10 @@
 > - <ingest|lint> | <主题或页面> | <一句话说明>
 > ~~~
 
+## 2026-12-08
+- ingest | Island 方向 | 收录《外部作者与工程范式参考》，沉淀 Matt Pocock、Lauren Tan、AOCI 与 pi-agent 的核心原则与取舍
+- ingest | Island 方向 | 收录《跨仓知识分层：三层重力井与延迟晋升》，确立 L0/L1/L2 延迟晋升原则及个人岛向公共底座的同构反哺
+
 ## 2026-11-26
 - ingest | Rex workflow：消息协议与 inbox 接收 | 把 Rex 消息协议决策编译为当前有效协议；2026-11-23 的短句直发与手工回车规则保留并标注已被取代
 - ingest | Rex 终端消息通道行为 | 新建 concept 页，归档真实 pane 上测得的通道特性
