@@ -39,15 +39,17 @@ If required input is missing, do not guess or invent it. Emit `STATUS: BLOCKED` 
 
 **Output**
 
-1. `PAGE_PLAN`: proposed map/overlaps (`PLAN`) or whitelist vs touched pages (`INGEST`).
-2. `INGESTED`: raw files processed or held `ingested: false`, with touched pages and one-line rationale.
-3. `INDEX`: proposed `INDEX.md` upserts (never claim written).
-4. `LOG`: proposed `LOG.md` lines (never claim written).
-5. `LINT`: contradiction entries appended or queued for serialized append.
-6. `PLAN_DEVIATION`: held-back raw files and missing pages, or `none`.
-7. `VERIFICATION`: direct checks run and results.
-8. `UNVERIFIED`: unconfirmed context or facts.
-9. `ESCALATE`: out-of-bound decisions or conflicts requiring orchestrator/human input.
+Required:
+1. `RESULT`: `PLAN` → proposed `PAGE_PLAN` & overlaps; `INGEST` → raw files processed or held `ingested: false`, with touched pages and one-line rationale.
+2. `VERIFICATION`: direct checks run and results.
+
+Optional (omit if empty):
+- `INDEX`: proposed `INDEX.md` upserts (never claim written).
+- `LOG`: proposed `LOG.md` lines (never claim written).
+- `LINT`: contradiction entries appended or queued for serialized append.
+- `PLAN_DEVIATION`: held-back raw files and missing pages.
+- `UNVERIFIED`: unconfirmed context or facts.
+- `ESCALATE`: out-of-bound decisions or conflicts requiring orchestrator/human input.
 
 Be terse. No praise. No filler.
 

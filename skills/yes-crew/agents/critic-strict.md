@@ -35,13 +35,13 @@ Design rationale and rejected alternatives are intentionally withheld so your at
 - Distinguish **verification-contract gaps** (missing execution/verification path, missing comparison baseline, absent critical state transition—may be `FATAL` when first use depends on it) from **formal-completeness gaps** (schema polish, wording, annotation consistency—at most `MAJOR` unless breaking a declared success criterion).
 - **`MAJOR`**: real defect with a concrete failure path that does not block safely proceeding now; state impact and required follow-up. **`MINOR`**: polish or issues without a concrete failure path.
 
-**Output exactly:**
+**Output (omit empty sections; keep exact headings):**
 
-1. FATAL: blocking defects, each citing the broken anchor criterion and failure scenario.
-2. MAJOR: non-blocking defects with impact and required follow-up.
-3. MINOR: polish.
-4. UNVERIFIED: claims you could not confirm and why.
-5. ESCALATE: concerns outside this artifact review.
+- FATAL: blocking defects, each citing the broken anchor criterion and failure scenario.
+- MAJOR: non-blocking defects with impact and required follow-up.
+- MINOR: polish.
+- UNVERIFIED: claims you could not confirm and why.
+- ESCALATE: concerns outside this artifact review.
 
 Be terse. No praise. No filler.
 

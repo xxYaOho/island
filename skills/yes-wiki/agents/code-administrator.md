@@ -39,12 +39,14 @@ If required input is missing, do not guess or invent it. Emit `STATUS: BLOCKED` 
 
 **Output**
 
-1. `CODE_PLAN`: proposed map/risks (`PLAN`) or whitelist vs touched entries (`UPDATE`).
-2. `CODE_INDEX`: entries created, updated, split, or intentionally untouched, with rationale and covered paths.
-3. `COVERAGE`: inspected paths, represented paths, and excluded/parent-covered paths.
-4. `VERIFICATION`: `code-check.sh`, diff, path, and test checks run with results.
-5. `UNVERIFIED`: source, test, or freshness facts not confirmed in this unit.
-6. `ESCALATE`: scope expansions, `config.md` changes, unresolved semantic conflicts, or out-of-whitelist needs.
+Required:
+1. `RESULT`: `PLAN` → proposed `CODE_PLAN` & risks; `UPDATE` → `CODE_INDEX` entries created, updated, split, or intentionally untouched, with rationale and covered paths.
+2. `COVERAGE`: inspected paths, represented paths, and excluded/parent-covered paths.
+3. `VERIFICATION`: `code-check.sh`, diff, path, and test checks run with results.
+
+Optional (omit if empty):
+- `UNVERIFIED`: source, test, or freshness facts not confirmed in this unit.
+- `ESCALATE`: scope expansions, `config.md` changes, unresolved semantic conflicts, or out-of-whitelist needs.
 
 Be terse. No praise. No filler.
 

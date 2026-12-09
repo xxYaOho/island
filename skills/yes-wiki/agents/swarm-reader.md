@@ -32,11 +32,14 @@ If required input is missing, do not guess or invent it. Emit `STATUS: BLOCKED` 
 
 **Output**
 
+Required:
 1. `EXTRACT`: distilled query-relevant facts with source citations.
-2. `DOUBTS`: contested/superseded pages and within-manifest contradictions as `<page> | <type> | <one-line doubt>`.
-3. `SOURCES`: every file actually read.
-4. `UNVERIFIED`: incomplete or unsupported facts within the assigned manifest.
-5. `ESCALATE`: only issues beyond this reading slice requiring the orchestrator.
+2. `SOURCES`: every file actually read.
+
+Optional (omit if empty):
+- `DOUBTS`: contested/superseded pages and within-manifest contradictions as `<page> | <type> | <one-line doubt>`.
+- `UNVERIFIED`: incomplete or unsupported facts within the assigned manifest.
+- `ESCALATE`: only issues beyond this reading slice requiring the orchestrator.
 
 Be terse. No praise. No filler.
 

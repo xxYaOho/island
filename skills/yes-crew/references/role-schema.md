@@ -1,6 +1,6 @@
 # Role Spec Schema
 
-定义可复用 agent role spec（`subagents/*.md` 及其他业务 skill 引用角色）的唯一设计合同。名单、路由与编排飞轮由各自 `SKILL.md` / `workflow/` 维护，本文件不重复。
+定义可复用 agent role spec（各 skill 下 `agents/*.md`）的唯一设计合同。名单、路由与编排飞轮由各自 `SKILL.md` / `workflow/` 维护，本文件不重复。
 
 ## 1. 五项设计目标
 
@@ -8,7 +8,7 @@
 - **权限最小**：`capabilities` 只覆盖完成职责所需最小集合；Reviewer 不得拥有写或分派能力。
 - **上下文最小**：`PRECONDITION` 只索取当前工作单元必需输入，不索要完整历史。
 - **责任闭合**：执行者验证自己产出；负责人整合叶子并统一验证；Reviewer 只裁决，不代做直接验证。
-- **返回可解析**：稳定编号分节；不确定项单列；末项固定 `ESCALATE`；最后一行固定 `STATUS`。
+- **返回可解析**：分层输出（核心必选字段 + 条件按需字段，空项直接省略）；不确定项与升级项按需单列；最后一行固定 `STATUS`。
 
 ## 2. 四种形态
 
@@ -52,7 +52,7 @@ metadata:
    - **禁止**写入 Orchestrator 的调度/生命周期逻辑（如重试上限、换不换 reviewer）；
    - **禁止**复制粘贴主流模型已具备的通用 Bash/Git 常识（No-Op）；
    - **禁止**把单一项目的具体事故细节写死进通用角色（须抽象为通用原则）。
-4. **Output**：稳定编号字段，不确定项单列（`UNVERIFIED` / `CONFIDENCE` / `NOTES`），末项固定 `ESCALATE`。
+4. **Output**：区分**必选字段**（核心产出，执行/诊断类含 `VERIFICATION`）与**按需字段**（`Omit if empty`：含 `UNVERIFIED` / `CONFIDENCE` / `NOTES`、附加元信息、审查空级别与 `ESCALATE`，有实质内容才输出，避免空填 `None`）。
 5. 倒数第二段固定 `Be terse. No praise. No filler.`；最后一行固定 `STATUS` 约定。
 
 ## 5. 落盘前自检
@@ -61,4 +61,4 @@ metadata:
 - 顶层 `model: inherit` 且 `metadata.{model, effort, capabilities}` 合规无硬编码？
 - 是否排除相邻职责、不夹带 Orchestrator 逻辑与项目临时约束？
 - `PRECONDITION` 是否最小且含 WHAT / WHO？
-- `ESCALATE` 是否为最后输出项、`STATUS` 是否为最后一行？
+- 输出是否区分必选与按需（空项可省）、且 `STATUS` 为最后一行？

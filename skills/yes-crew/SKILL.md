@@ -21,8 +21,8 @@ metadata:
 - **默认亲做**：简单请求、强耦合单链或简报成本高于直接完成的工作，由 Orchestrator 直接完成并运行直接验证。
 - **何时分派**（至少满足一项）：① 真正无重叠的并行加速；② 隔离大量阅读/日志以免污染主上下文；③ 需独立对抗/门禁视角打破作者盲区；④ 需专门能力或异质判决模型。
 - **调度形态**：单体、普通并行或蜂群由独立工作单元边界决定；**蜂群是调度形态，不是角色**，依赖链保持串行。
-- **跨宿主协议**：角色文件位于 `subagents/<role>.md`，顶层统一 `model: inherit`，实际能力要求读取 frontmatter 的 `metadata.model`（对照全局 Model Map）、`metadata.effort` 与 `metadata.capabilities`。
-  - 派遣时注入角色合同的 PRECONDITION、输出分节与 `STATUS` 行；
+- **跨宿主协议**：角色文件位于 `agents/<role>.md`，顶层统一 `model: inherit`，实际能力要求读取 frontmatter 的 `metadata.model`（对照全局 Model Map）、`metadata.effort` 与 `metadata.capabilities`。
+  - 统一由外部向宿主内置通用 subagent 注入角色协议（不绑定厂商专有 agent 配置文件）；`capabilities` 不含 `write` 且宿主具备满足能力矩阵的内置只读通用 subagent 时优先映射过去，否则派通用读写 subagent，并注入 PRECONDITION、输出分层与 `STATUS` 行；
   - 若宿主未配置对应副模型池或不支持独立 `effort` 参数，退回继承主模型继续执行并如实记录降级，不因此阻断任务；
   - 若当前宿主受限移除了必需能力（`capabilities`），改派满足能力矩阵的独立代理，不得静默降级职责；无可用代理时返回 `STATUS: BLOCKED`。
 - **待机铁律**：派遣完成即交接完成，等待完成通知；**严禁轮询、抓屏或自设定时唤醒**。
@@ -32,7 +32,7 @@ metadata:
 | 分类 | 角色 | 唯一责任 | 默认强度 |
 |---|---|---|---|
 | 执行 | `coder` | 开发主力 / Milestone 负责人：默认亲做，按需派叶子并负责整合、原子提交与整体验证 | `sonnet / high` |
-| 执行 | `leaf` | 通用窄边界叶子（代码或非代码）：单体、并行或蜂群执行单一自包含单元，不提交 | `haiku / medium` |
+| 执行 | `leaf` | 通用窄边界叶子（代码或非代码）：单体、并行或蜂群执行单一自包含单元，不提交 | `haiku / high` |
 | 调查 | `researcher` | 跨仓映射与外部查证，返回带出处的精炼结论（只读） | `sonnet / high` |
 | 调查 | `debugger` | 最小复现与根因定位，只定因不修改（只读诊断） | `sonnet / high` |
 | 调查 | `scout` | 删除/迁移/改写/破坏性操作前的全仓安全前提审计（只读，可挂可选异质判决后端） | `sonnet / high` |

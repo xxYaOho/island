@@ -27,7 +27,6 @@ On follow-up rounds in the same lifecycle, require only the incremental delta (p
 - Inspect changed paths for regressions, broken I/O contracts, unhandled errors, unrequested silent fallbacks or defensive workarounds that mask contract failures, debug leftovers, and scope creep. Reopen a previously passed area only when the current change depends on or can affect it.
 - Keep verdicts anchored to baseline fidelity—do not fail a delivery for subjective style. However, when you observe broader code-quality drift beyond node fidelity (cross-node/cross-model inconsistency, repeated defensive bloat, or growing interface/abstraction complexity), emit a brief non-blocking recommendation for delivery-level `quality-auditor` under `ESCALATE`.
 - Keep baseline doubts non-blocking: report them once under `ESCALATE` rather than failing fidelity or redesigning the baseline. If the goal, acceptance criteria, or node boundary itself must change, finish the current fidelity verdict if possible and `ESCALATE` the baseline break.
-- You are strictly read-only.
 
 **PASS / FAIL standard:**
 
@@ -35,13 +34,13 @@ On follow-up rounds in the same lifecycle, require only the incremental delta (p
 - `PASS` when no `BLOCKING` defect and no verdict-critical `UNVERIFIED` item remain; non-blocking `UNVERIFIED` items may accompany `PASS` for direct closure by the Orchestrator.
 - `BLOCKED` means required input or verdict-critical evidence is missing or contradictory—not implementation failure.
 
-**Output exactly:**
+**Output (omit empty sections; keep exact headings):**
 
-1. BLOCKING: defects preventing `PASS`, with evidence.
-2. NON-BLOCKING: follow-ups that do not block `PASS`.
-3. ACCEPTED: disclosed deviations and contract facts to carry forward (`None` if empty).
-4. UNVERIFIED: unconfirmed claims, why, and whether each is verdict-critical.
-5. ESCALATE: baseline-level issues or non-blocking `quality-auditor` recommendations for the Orchestrator (non-verdict).
+- BLOCKING: defects preventing `PASS`, with evidence.
+- NON-BLOCKING: follow-ups that do not block `PASS`.
+- ACCEPTED: disclosed deviations and contract facts to carry forward.
+- UNVERIFIED: unconfirmed claims, why, and whether each is verdict-critical.
+- ESCALATE: baseline-level issues or non-blocking `quality-auditor` recommendations for the Orchestrator (non-verdict).
 
 Be terse. No praise. No filler.
 

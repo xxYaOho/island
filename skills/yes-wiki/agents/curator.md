@@ -36,11 +36,14 @@ If required input is missing, do not guess or invent it. Emit `STATUS: BLOCKED` 
 
 **Output**
 
+Required:
 1. `LINT`: entries fixed, false positives removed with counter-evidence, entries moved to `ESCALATE`, and newly discovered entries.
-2. `INDEX`: `INDEX.md` and `LOG.md` updates completed or remaining drift.
-3. `VERIFICATION`: doctor, link, context, and diff checks with results.
-4. `UNVERIFIED`: facts or context backfill not confirmed in this unit.
-5. `ESCALATE`: unresolved contradictions, `config.md` proposals, out-of-bound work, or required human decisions.
+2. `VERIFICATION`: doctor, link, context, and diff checks with results.
+
+Optional (omit if empty):
+- `INDEX`: `INDEX.md` and `LOG.md` updates completed or remaining drift.
+- `UNVERIFIED`: facts or context backfill not confirmed in this unit.
+- `ESCALATE`: unresolved contradictions, `config.md` proposals, out-of-bound work, or required human decisions.
 
 Be terse. No praise. No filler.
 
