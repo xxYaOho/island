@@ -52,3 +52,7 @@
 - [跨仓知识分层：三层重力井与延迟晋升](cross-repo-knowledge-promotion.md) | 1k | 否定写入当下强分局部/全局，以 L0 现场层、L1 视线层、L2 岛屿图书馆加三类晋升触发器自然沉淀全局知识 | island, home-repo, wiki, knowledge-promotion
 - [外部作者与工程范式参考（Agent Skill 与多仓工作流）](agent-skill-design-references.md) | 2k | 汇总 Matt Pocock、Lauren Tan、AOCI 与 pi-agent 的核心设计原则及 Island 落地取舍，供后续 Agent 参考 | matt-pocock, lauren-tan, aoci, pi-agent, skill-design
 - [高强度 Harness 权限配置范式与实践](harness-power-user-permissions.md) | 2k | 整理 Boris Cherny、Simon Willison、steipete 等四类高强度 Harness 权限流派，以及 Antigravity CLI 语法踩坑与极简三层配置参考 | harness, permissions, sandbox, auto-mode, antigravity, claude-code, codex
+
+## 工程基线
+
+- [Gitea 发版规范、CHANGELOG 与 mise 约定](gitea-release-workflow-and-conventions.md) | 2k | 从 teatin 参考实现提炼的全局发布契约：版本单源、打标门禁、CHANGELOG 提取、三级正文回退、幂等 Release 与不可变 tag | release, gitea, changelog, mise, semver
